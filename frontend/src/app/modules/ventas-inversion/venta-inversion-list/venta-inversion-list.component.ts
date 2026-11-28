@@ -1188,6 +1188,17 @@ export class VentaInversionListComponent implements OnInit {
     return (utilidad / capitalVendido) * 100;
   }
 
+  // Sacrificio Neto por Venta Anticipada (Costo de Oportunidad Real vs Mantener al Vencimiento)
+  getSacrificioNetoVentaAnticipada(): number {
+    const interesFuturo = this.getInteresMasPremioFuturoPendiente();
+    const gananciaVenta = this.getUtilidadEstimadaVenta();
+    return interesFuturo - gananciaVenta;
+  }
+
+  getSacrificioNetoAbs(): number {
+    return Math.abs(this.getSacrificioNetoVentaAnticipada());
+  }
+
   // Utilidad y ROI Global de la Fracción Vendida
   getUtilidadTotalHistorica(): number {
     const totalNetoVenta = Number(this.ventaForm.get('total_vendedor_neto')?.value) || 0;

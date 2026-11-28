@@ -921,9 +921,9 @@
       </div>
 
       <!-- 2. BANNER COMPACTO DE INDICADORES Y GANANCIA/COSTO DE OPORTUNIDAD -->
-      <div class="row g-2 mb-3">
+      <div class="row row-cols-1 row-cols-sm-2 row-cols-md-5 g-2 mb-3">
         <!-- Vendedor Neto -->
-        <div class="col-md-3">
+        <div class="col">
           <div class="p-2 border rounded bg-light text-center shadow-sm h-100">
             <div class="text-uppercase text-muted fw-bold small" style="font-size: 10px;">TOTAL VENDEDOR NETO</div>
             <div class="fs-6 fw-bold text-primary mb-0">{{ formatCurrency(ventaForm.get('total_vendedor_neto')?.value) }}</div>
@@ -932,7 +932,7 @@
         </div>
 
         <!-- Ganancia Solo por la Venta (DESTACADO PRINCIPAL) -->
-        <div class="col-md-3">
+        <div class="col">
           <div class="p-2 border rounded text-center shadow-sm h-100"
                [class.bg-success-subtle]="getUtilidadEstimadaVenta() >= 0"
                [class.border-success]="getUtilidadEstimadaVenta() >= 0"
@@ -957,7 +957,7 @@
         </div>
 
         <!-- Interés Futuro Dejado de Ganar (Costo de Oportunidad) -->
-        <div class="col-md-3">
+        <div class="col">
           <div class="p-2 border border-warning rounded bg-warning-subtle text-center shadow-sm h-100">
             <div class="text-uppercase text-dark fw-bold small" style="font-size: 10px;">
               INTERÉS DEJADO DE GANAR
@@ -969,8 +969,33 @@
           </div>
         </div>
 
+        <!-- Sacrificio Neto por Venta Anticipada (Nuevo KPI) -->
+        <div class="col">
+          <div class="p-2 border rounded text-center shadow-sm h-100"
+               [class.border-danger]="getSacrificioNetoVentaAnticipada() > 0"
+               [class.bg-danger-subtle]="getSacrificioNetoVentaAnticipada() > 0"
+               [class.border-success]="getSacrificioNetoVentaAnticipada() <= 0"
+               [class.bg-success-subtle]="getSacrificioNetoVentaAnticipada() <= 0">
+            <div class="text-uppercase fw-bold small" style="font-size: 9.5px; line-height: 1.15;"
+                 [class.text-danger]="getSacrificioNetoVentaAnticipada() > 0"
+                 [class.text-success]="getSacrificioNetoVentaAnticipada() <= 0">
+              SACRIFICIO NETO POR VENTA ANTICIPADA
+            </div>
+            <div class="fs-6 fw-bold mb-0"
+                 [class.text-danger]="getSacrificioNetoVentaAnticipada() > 0"
+                 [class.text-success]="getSacrificioNetoVentaAnticipada() <= 0">
+              {{ getSacrificioNetoVentaAnticipada() > 0 ? '-' : '+' }} {{ formatCurrency(getSacrificioNetoAbs()) }}
+            </div>
+            <div class="small fw-semibold" style="font-size: 10px;"
+                 [class.text-danger]="getSacrificioNetoVentaAnticipada() > 0"
+                 [class.text-success]="getSacrificioNetoVentaAnticipada() <= 0">
+              {{ getSacrificioNetoVentaAnticipada() > 0 ? 'Diferencia real vs vencimiento' : 'Ganancia superior al vencimiento' }}
+            </div>
+          </div>
+        </div>
+
         <!-- Utilidad Total Acumulada + ROI -->
-        <div class="col-md-3">
+        <div class="col">
           <div class="p-2 border rounded bg-light text-center shadow-sm h-100">
             <div class="text-uppercase text-muted fw-bold small" style="font-size: 10px;">UTILIDAD TOTAL ACUM. + ROI</div>
             <div class="fs-6 fw-bold mb-0"
@@ -1052,6 +1077,16 @@
                 <tr class="table-warning fw-bold">
                   <td>SUMA TOTAL DE COMISIONES (COMPRA + VENTA):</td>
                   <td class="text-end text-danger">- {{ formatCurrency(getTotalComisionesAcumuladas()) }}</td>
+                </tr>
+                <tr>
+                  <td>Interés Futuro Pendiente al Vencimiento (No percibido):</td>
+                  <td class="text-end text-danger">- {{ formatCurrency(getInteresMasPremioFuturoPendiente()) }}</td>
+                </tr>
+                <tr class="fw-bold" [class.table-danger]="getSacrificioNetoVentaAnticipada() > 0" [class.table-success]="getSacrificioNetoVentaAnticipada() <= 0">
+                  <td>Sacrificio Neto por Venta Anticipada (Diferencia Real):</td>
+                  <td class="text-end" [class.text-danger]="getSacrificioNetoVentaAnticipada() > 0" [class.text-success]="getSacrificioNetoVentaAnticipada() <= 0">
+                    {{ getSacrificioNetoVentaAnticipada() > 0 ? '-' : '+' }} {{ formatCurrency(getSacrificioNetoAbs()) }}
+                  </td>
                 </tr>
               </tbody>
             </table>
