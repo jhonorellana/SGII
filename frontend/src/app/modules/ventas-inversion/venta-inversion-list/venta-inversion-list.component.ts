@@ -643,13 +643,15 @@ export class VentaInversionListComponent implements OnInit {
     return `${id} - ${nombreCorto}`;
   }
 
-  formatPercentage(value: number | null | undefined): string {
-    if (value === null || value === undefined) return '0.00%';
+  formatPercentage(value: number | string | null | undefined): string {
+    if (value === null || value === undefined || value === '' || value === '-') return '-';
+    const num = typeof value === 'string' ? parseFloat(value) : value;
+    if (isNaN(num)) return '-';
     return new Intl.NumberFormat('en-US', {
       style: 'percent',
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
-    }).format(value / 100);
+    }).format(num / 100);
   }
 
   // Métodos para calcular totales de los detalles

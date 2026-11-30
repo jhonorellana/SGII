@@ -442,97 +442,156 @@
 
 <!-- Modal para Editar Amortización -->
 <p-dialog [(visible)]="displayEditAmortizacionDialog" header="Editar Amortización"
-          [modal]="true" [closable]="false" [style]="{width: '58vw', 'min-width': '720px', 'max-width': '95vw'}" styleClass="app-custom-modal" appendTo="body">
+          [modal]="true" [closable]="true" (onHide)="cancelEditAmortizacion()"
+          [style]="{width: '58vw', 'min-width': '720px', 'max-width': '95vw'}" styleClass="app-custom-modal" appendTo="body">
   <div *ngIf="loadingAmortizacion" class="text-center py-4">
     <p-progressSpinner></p-progressSpinner>
-    <p class="mt-2">Cargando datos...</p>
+    <p class="mt-2 text-muted">Cargando datos...</p>
   </div>
   
-  <div *ngIf="!loadingAmortizacion && selectedAmortizacionDetalle" class="alert alert-info mb-4" role="alert" style="background-color: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; padding: 12px; border-radius: 6px;">
-    <div class="row">
-      <!-- Fila 0: Instrumento (ancho completo) -->
-      <div class="col-12 mb-2"><strong>Instrumento:</strong> {{ selectedAmortizacionDetalle.nombre_instrumento }}</div>
-
-      <!-- Fila 1: ID Inversión | ID Amortización | Liquidación -->
-      <div class="col-md-4 mb-2"><strong>ID Inversión:</strong> {{ selectedAmortizacionDetalle.id_inversion }}</div>
-      <div class="col-md-4 mb-2"><strong>ID Amortizacion:</strong> {{ selectedAmortizacionDetalle.id_amortizacion || editingAmortizacionId || '-' }}</div>
-      <div class="col-md-4 mb-2"><strong>Liquidación:</strong> {{ selectedAmortizacionDetalle.liquidacion || '-' }}</div>
-
-      <!-- Fila 2: Propietario | Compra | Vencimiento -->
-      <div class="col-md-4 mb-2"><strong>Propietario:</strong> {{ selectedAmortizacionDetalle.propietario }}</div>
-      <div class="col-md-4 mb-2"><strong>Compra:</strong> {{ inversionResumen?.fechaCompra || selectedAmortizacionDetalle.fecha_compra_formateada || '-' }}</div>
-      <div class="col-md-4 mb-2"><strong>Vencimiento:</strong> {{ inversionResumen?.fechaVencimiento || selectedAmortizacionDetalle.fecha_vencimiento_formateada || '-' }}</div>
-
-      <!-- Fila 3: Tasa Interés | Rendimiento | Cuota No. -->
-      <div class="col-md-4 mb-2">
-        <strong>Tasa Interés:</strong> 
-        {{ (inversionResumen?.tasaInteres ?? selectedAmortizacionDetalle.tasa_interes) != null ? (((inversionResumen?.tasaInteres ?? selectedAmortizacionDetalle.tasa_interes) | number:'1.2-2') + '%') : '-' }}
+  <!-- Ficha Resumen de la Inversión -->
+  <div *ngIf="!loadingAmortizacion && selectedAmortizacionDetalle" class="card border mb-3 shadow-sm" style="background-color: #f8fafc; border-color: #e2e8f0;">
+    <!-- Cabecera de la Ficha: Instrumento y Cuota -->
+    <div class="card-header bg-white border-bottom py-2 px-3 d-flex justify-content-between align-items-center">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-shield-check text-success fs-5"></i>
+        <div>
+          <div class="text-uppercase text-muted fw-bold" style="font-size: 10px; letter-spacing: 0.5px;">Instrumento</div>
+          <span class="fw-bold text-dark fs-6">{{ selectedAmortizacionDetalle.nombre_instrumento }}</span>
+        </div>
       </div>
-      <div class="col-md-4 mb-2">
-        <strong>Rendimiento:</strong> 
-        {{ (inversionResumen?.rendimiento ?? selectedAmortizacionDetalle.rendimiento) != null ? (((inversionResumen?.rendimiento ?? selectedAmortizacionDetalle.rendimiento) | number:'1.2-2') + '%') : '-' }}
-      </div>
-      <div class="col-md-4 mb-2"><strong>Cuota No.:</strong> {{ selectedAmortizacionDetalle.cuota || '-' }}</div>
-
-      <!-- Fila 4: Días al Vencimiento | Días Transcurridos | (vacío) -->
-      <div class="col-md-4 mb-2">
-        <strong>Días al Vencimiento:</strong> 
-        {{ (inversionResumen?.diasCompraVencimiento ?? selectedAmortizacionDetalle.dias_compra_vencimiento) != null ? ((inversionResumen?.diasCompraVencimiento ?? selectedAmortizacionDetalle.dias_compra_vencimiento) | number) : '-' }}
-      </div>
-      <div class="col-md-4 mb-2">
-        <strong>Días Transcurridos:</strong> 
-        {{ (inversionResumen?.diasTranscurridosHoy ?? selectedAmortizacionDetalle.dias_transcurridos_hoy) != null ? ((inversionResumen?.diasTranscurridosHoy ?? selectedAmortizacionDetalle.dias_transcurridos_hoy) | number) : '-' }}
-      </div>
-      <div class="col-md-4 mb-2"></div>
+      <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 fs-6 fw-bold">
+        <i class="bi bi-calendar-event me-1"></i> Cuota No. {{ selectedAmortizacionDetalle.cuota || '-' }}
+      </span>
     </div>
-    
-    <hr style="border-color: #bae6fd; margin-top: 5px; margin-bottom: 10px;">
-    
-    <!-- Indicadores de la Inversión -->
-    <div *ngIf="inversionResumen" class="row small mt-2">
-      <div class="col-md-4 mb-2">
-        <strong>Capital Invertido Original:</strong> <br>{{ inversionResumen.capitalInvertidoOriginal | currency:'COP':'symbol-narrow':'1.2-2' }}
-      </div>
-      <div class="col-md-4 mb-2">
-        <strong>Capital Invertido Recibido:</strong> <br>{{ inversionResumen.capitalInvertidoRecibido | currency:'COP':'symbol-narrow':'1.2-2' }}
-      </div>
-      <div class="col-md-4 mb-2">
-        <strong>Capital Invertido Pendiente:</strong> <br>{{ inversionResumen.capitalInvertidoPendiente | currency:'COP':'symbol-narrow':'1.2-2' }}
+
+    <div class="card-body p-3">
+      <!-- Bloque 1: Datos Generales y Fechas -->
+      <div class="row g-2 small mb-3">
+        <div class="col-md-3">
+          <span class="text-muted d-block" style="font-size: 11px;">ID Inversión:</span>
+          <strong class="text-dark">#{{ selectedAmortizacionDetalle.id_inversion }}</strong>
+        </div>
+        <div class="col-md-3">
+          <span class="text-muted d-block" style="font-size: 11px;">ID Amortización:</span>
+          <strong class="text-dark">{{ selectedAmortizacionDetalle.id_amortizacion || editingAmortizacionId || '-' }}</strong>
+        </div>
+        <div class="col-md-3">
+          <span class="text-muted d-block" style="font-size: 11px;">Liquidación:</span>
+          <strong class="text-dark">{{ selectedAmortizacionDetalle.liquidacion || '-' }}</strong>
+        </div>
+        <div class="col-md-3">
+          <span class="text-muted d-block" style="font-size: 11px;">Propietario:</span>
+          <strong class="text-dark">{{ selectedAmortizacionDetalle.propietario }}</strong>
+        </div>
+
+        <div class="col-md-3">
+          <span class="text-muted d-block" style="font-size: 11px;">Fecha Compra:</span>
+          <span class="text-dark fw-semibold">{{ inversionResumen?.fechaCompra || selectedAmortizacionDetalle.fecha_compra_formateada || '-' }}</span>
+        </div>
+        <div class="col-md-3">
+          <span class="text-muted d-block" style="font-size: 11px;">Fecha Vencimiento:</span>
+          <span class="text-dark fw-semibold">{{ inversionResumen?.fechaVencimiento || selectedAmortizacionDetalle.fecha_vencimiento_formateada || '-' }}</span>
+        </div>
+        <div class="col-md-3">
+          <span class="text-muted d-block" style="font-size: 11px;">Tasa Interés / Rendimiento:</span>
+          <span class="text-dark fw-bold text-success">
+            {{ (inversionResumen?.tasaInteres ?? selectedAmortizacionDetalle.tasa_interes) != null ? (((inversionResumen?.tasaInteres ?? selectedAmortizacionDetalle.tasa_interes) | number:'1.2-2') + '%') : '-' }}
+            /
+            {{ (inversionResumen?.rendimiento ?? selectedAmortizacionDetalle.rendimiento) != null ? (((inversionResumen?.rendimiento ?? selectedAmortizacionDetalle.rendimiento) | number:'1.2-2') + '%') : '-' }}
+          </span>
+        </div>
+        <div class="col-md-3">
+          <span class="text-muted d-block" style="font-size: 11px;">Días Transc. / Vencimiento:</span>
+          <span class="text-dark fw-semibold">
+            {{ (inversionResumen?.diasTranscurridosHoy ?? selectedAmortizacionDetalle.dias_transcurridos_hoy) != null ? ((inversionResumen?.diasTranscurridosHoy ?? selectedAmortizacionDetalle.dias_transcurridos_hoy) | number) : '-' }}
+            /
+            {{ (inversionResumen?.diasCompraVencimiento ?? selectedAmortizacionDetalle.dias_compra_vencimiento) != null ? ((inversionResumen?.diasCompraVencimiento ?? selectedAmortizacionDetalle.dias_compra_vencimiento) | number) : '-' }} días
+          </span>
+        </div>
       </div>
 
-      <div class="col-md-4 mb-2">
-        <strong>Interés Total Esperado:</strong> <br>{{ inversionResumen.interesTotalEsperado | currency:'COP':'symbol-narrow':'1.2-2' }}
+      <!-- Bloque 2: Progreso Financiero de la Inversión -->
+      <div *ngIf="inversionResumen" class="row g-2 pt-2 border-top">
+        <!-- Columna Capital -->
+        <div class="col-md-6">
+          <div class="p-2 rounded border bg-white shadow-xs h-100">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="fw-bold small text-dark"><i class="bi bi-wallet2 text-primary me-1"></i> Capital Invertido</span>
+              <span class="badge bg-light text-secondary border">Posición</span>
+            </div>
+            <div class="d-flex justify-content-between small text-muted mb-1">
+              <span>Original:</span>
+              <span class="fw-semibold text-dark">{{ inversionResumen.capitalInvertidoOriginal | currency:'COP':'symbol-narrow':'1.2-2' }}</span>
+            </div>
+            <div class="d-flex justify-content-between small text-muted mb-1">
+              <span>Recibido (Amortizado):</span>
+              <span class="fw-semibold text-success">{{ inversionResumen.capitalInvertidoRecibido | currency:'COP':'symbol-narrow':'1.2-2' }}</span>
+            </div>
+            <div class="d-flex justify-content-between small pt-1 border-top fw-bold">
+              <span class="text-secondary">Saldo Pendiente:</span>
+              <span class="text-primary">{{ inversionResumen.capitalInvertidoPendiente | currency:'COP':'symbol-narrow':'1.2-2' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Columna Interés -->
+        <div class="col-md-6">
+          <div class="p-2 rounded border bg-white shadow-xs h-100">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="fw-bold small text-dark"><i class="bi bi-graph-up-arrow text-success me-1"></i> Rendimiento / Interés</span>
+              <span class="badge bg-light text-secondary border">Acumulado</span>
+            </div>
+            <div class="d-flex justify-content-between small text-muted mb-1">
+              <span>Esperado Total:</span>
+              <span class="fw-semibold text-dark">{{ inversionResumen.interesTotalEsperado | currency:'COP':'symbol-narrow':'1.2-2' }}</span>
+            </div>
+            <div class="d-flex justify-content-between small text-muted mb-1">
+              <span>Recibido (Cobrado):</span>
+              <span class="fw-semibold text-success">{{ inversionResumen.interesTotalRecibido | currency:'COP':'symbol-narrow':'1.2-2' }}</span>
+            </div>
+            <div class="d-flex justify-content-between small pt-1 border-top fw-bold">
+              <span class="text-secondary">Saldo Pendiente:</span>
+              <span class="text-success">{{ inversionResumen.interesTotalPendiente | currency:'COP':'symbol-narrow':'1.2-2' }}</span>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="col-md-4 mb-2">
-        <strong>Interés Total Recibido:</strong> <br>{{ inversionResumen.interesTotalRecibido | currency:'COP':'symbol-narrow':'1.2-2' }}
+
+      <div *ngIf="!inversionResumen" class="text-center small py-2 text-muted border-top pt-2">
+        <p-progressSpinner [style]="{width: '18px', height: '18px'}"></p-progressSpinner>
+        <span class="ms-2">Cargando indicadores financieros...</span>
       </div>
-      <div class="col-md-4 mb-2">
-        <strong>Interés Total Pendiente:</strong> <br>{{ inversionResumen.interesTotalPendiente | currency:'COP':'symbol-narrow':'1.2-2' }}
-      </div>
-    </div>
-    
-    <div *ngIf="!inversionResumen" class="text-center small py-2">
-      <p-progressSpinner [style]="{width: '20px', height: '20px'}"></p-progressSpinner> <span class="ms-2">Cargando indicadores financieros...</span>
     </div>
   </div>
 
+  <!-- Formulario de Edición de la Cuota -->
   <form *ngIf="!loadingAmortizacion && amortizacionOriginal" [formGroup]="amortizacionForm">
     <div class="row">
       <div class="col-md-6 mb-3">
-        <label class="form-label fw-bold">Fecha de Pago <span class="text-danger">*</span></label>
-        <p-calendar formControlName="fecha_pago" dateFormat="yy-mm-dd" placeholder="YYYY-MM-DD" styleClass="w-100" appendTo="body"></p-calendar>
+        <label class="form-label fw-bold small text-secondary">Fecha de Pago <span class="text-danger">*</span></label>
+        <p-calendar formControlName="fecha_pago" dateFormat="yy-mm-dd" placeholder="YYYY-MM-DD" styleClass="w-100" appendTo="body" [showIcon]="true"></p-calendar>
       </div>
       <div class="col-md-6 mb-3">
-        <label class="form-label fw-bold">Capital <span class="text-danger">*</span></label>
-        <input pInputText type="number" formControlName="capital" step="0.01" class="w-100">
+        <label class="form-label fw-bold small text-secondary">Capital <span class="text-danger">*</span></label>
+        <div class="input-group">
+          <span class="input-group-text bg-light fw-bold text-muted">$</span>
+          <input pInputText type="number" formControlName="capital" step="0.01" class="form-control" placeholder="0.00">
+        </div>
       </div>
       <div class="col-md-6 mb-3">
-        <label class="form-label fw-bold">Interés <span class="text-danger">*</span></label>
-        <input pInputText type="number" formControlName="interes" step="0.01" class="w-100">
+        <label class="form-label fw-bold small text-secondary">Interés <span class="text-danger">*</span></label>
+        <div class="input-group">
+          <span class="input-group-text bg-light fw-bold text-muted">$</span>
+          <input pInputText type="number" formControlName="interes" step="0.01" class="form-control" placeholder="0.00">
+        </div>
       </div>
       <div class="col-md-6 mb-3">
-        <label class="form-label fw-bold">Premio / Descuento <span class="text-danger">*</span></label>
-        <input pInputText type="number" formControlName="descuento" step="0.01" class="w-100">
+        <label class="form-label fw-bold small text-secondary">Premio / Descuento <span class="text-danger">*</span></label>
+        <div class="input-group">
+          <span class="input-group-text bg-light fw-bold text-muted">$</span>
+          <input pInputText type="number" formControlName="descuento" step="0.01" class="form-control" placeholder="0.00">
+        </div>
       </div>
     </div>
   </form>
@@ -540,14 +599,14 @@
   <ng-template pTemplate="footer">
     <div class="d-flex justify-content-between align-items-center w-100">
       <div class="d-flex align-items-center gap-2">
-        <button type="button" class="btn btn-warning text-dark fw-bold d-flex align-items-center gap-1.5"
+        <button type="button" class="btn btn-outline-warning text-dark fw-bold d-flex align-items-center gap-1.5"
                 (click)="abrirModalPagoParcial()" [disabled]="loadingAmortizacion">
-          <i class="bi bi-pie-chart-fill"></i>
+          <i class="bi bi-pie-chart-fill text-warning"></i>
           <span>Pago Parcial</span>
         </button>
         <button type="button" class="btn btn-outline-secondary d-flex align-items-center gap-1.5"
                 (click)="verHistorialPagos()" [disabled]="loadingAmortizacion" title="Ver historial de abonos y acuerdos de esta cuota">
-          <i class="bi bi-clock-history text-primary"></i>
+          <i class="bi bi-clock-history text-success"></i>
           <span>Historial de Pagos</span>
         </button>
       </div>

@@ -395,21 +395,21 @@ export class InversionListComponent implements OnInit, AfterViewInit {
     const nombre = this.getEstadoAmortizacionNombre(amortizacion).toLowerCase();
 
     if (idEstado === 135 || nombre.includes('pagad') || nombre.includes('cobrad')) {
-      return 'bg-success text-white';
+      return 'bg-success-subtle text-success border border-success-subtle fw-semibold';
     }
     if (idEstado === 134 || nombre.includes('pendiente')) {
-      return 'bg-warning text-dark';
+      return 'bg-warning-subtle text-warning-emphasis border border-warning-subtle fw-semibold';
     }
     if (idEstado === 136 || nombre.includes('moros')) {
-      return 'bg-danger text-white';
+      return 'bg-danger-subtle text-danger border border-danger-subtle fw-semibold';
     }
     if (idEstado === 227 || nombre.includes('venta')) {
-      return 'bg-info text-white';
+      return 'bg-info-subtle text-info-emphasis border border-info-subtle fw-semibold';
     }
     if (idEstado === 137 || idEstado === 200 || nombre.includes('anulad')) {
-      return 'bg-secondary text-white';
+      return 'bg-secondary-subtle text-secondary border border-secondary-subtle fw-semibold';
     }
-    return 'bg-secondary text-white';
+    return 'bg-light text-secondary border fw-semibold';
   }
 
   isCuotaCobrada(amortizacion: any): boolean {
@@ -833,6 +833,38 @@ export class InversionListComponent implements OnInit, AfterViewInit {
     const parts = numValue.toFixed(2).split('.');
     parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return parts.join('.');
+  }
+
+  formatPercentage(value: number | string | undefined | null): string {
+    if (value === undefined || value === null || value === '' || value === '-') return '-';
+    const numValue = typeof value === 'string' ? parseFloat(value) : value;
+    if (isNaN(numValue)) return '-';
+    return this.formatNumber(numValue) + '%';
+  }
+
+  getPlazoDias(fechaEmision: string, fechaVencimiento: string): string {
+    if (!fechaEmision || !fechaVencimiento) return '-';
+    const emision = new Date(fechaEmision);
+    const vencimiento = new Date(fechaVencimiento);
+    const diffTime = vencimiento.getTime() - emision.getTime();
+    if (isNaN(diffTime) || diffTime <= 0) return '-';
+    const diffDays = Math.round(diffTime / (1000 * 60 * 60 * 24));
+    const anios = (diffDays / 365).toFixed(1);
+    return `${diffDays.toLocaleString()} días (~${anios} años)`;
+  }
+
+  copiarAlPortapapeles(texto: string, label: string = 'Código'): void {
+    if (!texto || texto === '-') return;
+    navigator.clipboard.writeText(texto).then(() => {
+      this.messageService.add({
+        severity: 'info',
+        summary: 'Copiado',
+        detail: `${label} copiado al portapapeles: ${texto}`,
+        life: 2500
+      });
+    }).catch(() => {
+      // Fallback
+    });
   }
 
   exportToExcel(): void {

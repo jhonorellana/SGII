@@ -357,73 +357,124 @@
 
   <!-- Modal para ver detalle del instrumento -->
   <p-dialog [(visible)]="displayInstrumentoDialog" header="Detalle del Instrumento"
-            [style]="{width: '50vw'}" [modal]="true" [closable]="true"
+            [style]="{width: '54vw', minWidth: '660px', maxWidth: '820px'}" [modal]="true" [closable]="true"
             (onHide)="displayInstrumentoDialog = false" styleClass="app-custom-modal">
-    <div *ngIf="selectedInstrumento">
-      <div class="row">
-        <div class="col-md-6 mb-3">
-          <label class="form-label fw-bold">ID Instrumento:</label>
-          <p>{{ selectedInstrumento.id_instrumento }}</p>
-        </div>
-        <div class="col-md-6 mb-3">
-          <label class="form-label fw-bold">Nombre:</label>
-          <p>{{ selectedInstrumento.nombre }}</p>
-        </div>
-      </div>
-      <div class="row">
-        <div class="col-md-6 mb-3">
-          <label class="form-label fw-bold">Código Título:</label>
-          <p>{{ selectedInstrumento.codigo_titulo }}</p>
-        </div>
-        <div class="col-md-6 mb-3">
-          <label class="form-label fw-bold">Código Título Vector:</label>
-          <p>{{ selectedInstrumento.codigo_titulo_vector || '-' }}</p>
-        </div>
-      </div>
-      <div class="row">
-        <div class="col-md-6 mb-3">
-          <label class="form-label fw-bold">Calificación Riesgo:</label>
-          <p>{{ selectedInstrumento.calificacion_riesgo || '-' }}</p>
-        </div>
-        <div class="col-md-6 mb-3">
-          <label class="form-label fw-bold">Emisor:</label>
-          <p>{{ selectedInstrumento.emisor?.nombre || '-' }}</p>
-        </div>
-      </div>
-      <div class="row">
-        <div class="col-md-6 mb-3">
-          <label class="form-label fw-bold">Tipo Inversión:</label>
-          <p>{{ selectedInstrumento.tipoInversion?.nombre || '-' }}</p>
-        </div>
-        <div class="col-md-6 mb-3">
-          <label class="form-label fw-bold">Fecha Emisión:</label>
-          <p>{{ formatDate(selectedInstrumento.fecha_emision) }}</p>
-        </div>
-      </div>
-      <div class="row">
-        <div class="col-md-6 mb-3">
-          <label class="form-label fw-bold">Fecha Vencimiento:</label>
-          <p>{{ formatDate(selectedInstrumento.fecha_vencimiento) }}</p>
-        </div>
-        <div class="col-md-6 mb-3">
-          <label class="form-label fw-bold">Tasa Referencial:</label>
-          <p>{{ selectedInstrumento.tasa_referencial || '-' }}</p>
+    <div *ngIf="selectedInstrumento" class="d-flex flex-column gap-3">
+
+      <!-- 1. Ficha Resumen de Cabecera del Instrumento -->
+      <div class="card border shadow-sm" style="background-color: #f8fafc; border-color: #e2e8f0;">
+        <div class="card-body p-3">
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+            <div>
+              <span class="text-uppercase text-muted fw-bold d-block" style="font-size: 10px; letter-spacing: 0.5px;">
+                Instrumento Financiero
+              </span>
+              <h5 class="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
+                <i class="bi bi-shield-check text-success"></i>
+                <span>{{ selectedInstrumento.nombre }}</span>
+              </h5>
+            </div>
+            <span class="badge border px-2.5 py-1.5 fw-bold"
+                  [ngClass]="selectedInstrumento.activo ? 'bg-success-subtle text-success border-success-subtle' : 'bg-secondary-subtle text-secondary border-secondary-subtle'">
+              <i class="bi me-1" [ngClass]="selectedInstrumento.activo ? 'bi-check-circle-fill' : 'bi-dash-circle'"></i>
+              {{ selectedInstrumento.activo ? 'Activo' : 'Inactivo' }}
+            </span>
+          </div>
+
+          <!-- Badges de Clasificación -->
+          <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle d-flex align-items-center gap-1 py-1.5 px-2">
+              <i class="bi bi-tag-fill"></i>
+              <span>{{ selectedInstrumento.tipoInversion?.nombre || 'Tipo no especificado' }}</span>
+            </span>
+            <span class="badge bg-white text-dark border d-flex align-items-center gap-1 py-1.5 px-2">
+              <i class="bi bi-building text-secondary"></i>
+              <span>Emisor: <strong>{{ selectedInstrumento.emisor?.nombre || '-' }}</strong></span>
+            </span>
+            <span *ngIf="selectedInstrumento.calificacion_riesgo && selectedInstrumento.calificacion_riesgo !== '-'"
+                  class="badge bg-warning-subtle text-dark border border-warning-subtle d-flex align-items-center gap-1 py-1.5 px-2">
+              <i class="bi bi-star-fill text-warning"></i>
+              <span>Calificación: <strong>{{ selectedInstrumento.calificacion_riesgo }}</strong></span>
+            </span>
+            <span class="badge bg-white text-secondary border py-1.5 px-2">
+              ID: <strong>#{{ selectedInstrumento.id_instrumento }}</strong>
+            </span>
+          </div>
         </div>
       </div>
-      <div class="row">
-        <div class="col-md-6 mb-3">
-          <label class="form-label fw-bold">Código SEB:</label>
-          <p>{{ selectedInstrumento.codigo_seb || '-' }}</p>
+
+      <!-- 2. Grid de 2 Secciones -->
+      <div class="row g-3">
+        <!-- Tarjeta A: Identificadores Bursátiles y Códigos -->
+        <div class="col-md-6">
+          <div class="card border shadow-sm h-100" style="background-color: #ffffff; border-color: #e2e8f0;">
+            <div class="card-header bg-light py-2 px-3 fw-bold small text-secondary d-flex align-items-center gap-1.5">
+              <i class="bi bi-upc-scan text-primary"></i>
+              <span>Códigos e Identificadores</span>
+            </div>
+            <div class="card-body p-3 d-flex flex-column gap-2.5">
+              <!-- Código Título -->
+              <div class="d-flex justify-content-between align-items-center pb-2 border-bottom">
+                <span class="text-muted small">Código Título:</span>
+                <span class="fw-bold font-monospace text-dark">{{ selectedInstrumento.codigo_titulo || '-' }}</span>
+              </div>
+              <!-- Código Vector -->
+              <div class="d-flex justify-content-between align-items-center pb-2 border-bottom">
+                <span class="text-muted small">Código Título Vector:</span>
+                <div class="d-flex align-items-center gap-1">
+                  <span class="fw-bold font-monospace text-primary small">{{ selectedInstrumento.codigo_titulo_vector || '-' }}</span>
+                  <button *ngIf="selectedInstrumento.codigo_titulo_vector && selectedInstrumento.codigo_titulo_vector !== '-'"
+                          type="button" class="btn btn-sm btn-link p-0 text-secondary"
+                          (click)="copiarAlPortapapeles(selectedInstrumento.codigo_titulo_vector, 'Código Vector')"
+                          title="Copiar código vector al portapapeles">
+                    <i class="bi bi-clipboard"></i>
+                  </button>
+                </div>
+              </div>
+              <!-- Código SEB -->
+              <div class="d-flex justify-content-between align-items-center pb-2 border-bottom">
+                <span class="text-muted small">Código SEB:</span>
+                <span class="fw-bold font-monospace text-dark">{{ selectedInstrumento.codigo_seb || '-' }}</span>
+              </div>
+              <!-- Código BCE -->
+              <div class="d-flex justify-content-between align-items-center">
+                <span class="text-muted small">Código BCE:</span>
+                <span class="fw-bold font-monospace text-dark">{{ selectedInstrumento.codigo_bce || '-' }}</span>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="col-md-6 mb-3">
-          <label class="form-label fw-bold">Código BCE:</label>
-          <p>{{ selectedInstrumento.codigo_bce || '-' }}</p>
-        </div>
-      </div>
-      <div class="row">
-        <div class="col-md-6 mb-3">
-          <label class="form-label fw-bold">Activo:</label>
-          <p>{{ selectedInstrumento.activo ? 'Sí' : 'No' }}</p>
+
+        <!-- Tarjeta B: Condiciones Financieras y Plazos -->
+        <div class="col-md-6">
+          <div class="card border shadow-sm h-100" style="background-color: #ffffff; border-color: #e2e8f0;">
+            <div class="card-header bg-light py-2 px-3 fw-bold small text-secondary d-flex align-items-center gap-1.5">
+              <i class="bi bi-calendar3-range text-success"></i>
+              <span>Condiciones Financieras y Plazos</span>
+            </div>
+            <div class="card-body p-3 d-flex flex-column gap-2.5">
+              <!-- Tasa Referencial -->
+              <div class="d-flex justify-content-between align-items-center pb-2 border-bottom">
+                <span class="text-muted small">Tasa Referencial:</span>
+                <span class="fw-bold text-success fs-6">{{ formatPercentage(selectedInstrumento.tasa_referencial) }}</span>
+              </div>
+              <!-- Fecha Emisión -->
+              <div class="d-flex justify-content-between align-items-center pb-2 border-bottom">
+                <span class="text-muted small">Fecha Emisión:</span>
+                <span class="fw-bold text-dark">{{ formatDate(selectedInstrumento.fecha_emision) }}</span>
+              </div>
+              <!-- Fecha Vencimiento -->
+              <div class="d-flex justify-content-between align-items-center pb-2 border-bottom">
+                <span class="text-muted small">Fecha Vencimiento:</span>
+                <span class="fw-bold text-dark">{{ formatDate(selectedInstrumento.fecha_vencimiento) }}</span>
+              </div>
+              <!-- Plazo Total Calculado -->
+              <div class="d-flex justify-content-between align-items-center">
+                <span class="text-muted small">Plazo Total:</span>
+                <span class="fw-semibold text-secondary small">{{ getPlazoDias(selectedInstrumento.fecha_emision, selectedInstrumento.fecha_vencimiento) }}</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -542,43 +593,77 @@
             [resizable]="true"
             (onHide)="displayAmortizacionDialog = false" styleClass="app-custom-modal">
     <div *ngIf="selectedInversion">
-      <!-- Información de la Inversión -->
-      <div class="alert alert-info mb-3 p-3">
-        <div class="row g-2">
-          <div class="col-md-3">
-            <strong>ID Inversión:</strong> {{ selectedInversion.id_inversion }}
-          </div>
-          <div class="col-md-3">
-            <strong>Propietario:</strong> {{ selectedInversion.propietario?.nombre || (selectedInversion.propietario?.nombres + ' ' + selectedInversion.propietario?.apellidos) || '-' }}
-          </div>
-          <div class="col-md-3">
-            <strong>Liquidación:</strong> {{ selectedInversion.liquidacion || '-' }}
-          </div>
-          <div class="col-md-3">
-            <strong>Emisor:</strong> {{ selectedInversion.instrumento?.emisor?.nombre || '-' }}
-          </div>
-
-          <div class="col-md-3">
-            <strong>Fecha Compra:</strong> {{ formatDate(selectedInversion.fecha_compra) }}
-          </div>
-          <div class="col-md-3">
-            <strong>Fecha Vencimiento:</strong> {{ formatDate(selectedInversion.instrumento?.fecha_vencimiento) }}
-          </div>
-          <div class="col-md-3">
-            <strong>Valor Nominal:</strong> {{ formatCurrency(selectedInversion.valor_nominal) }}
-          </div>
-          <div class="col-md-3">
-            <strong>Capital Invertido:</strong> {{ formatCurrency(selectedInversion.capital_invertido) }}
+      <!-- Información de la Inversión (Ficha Institucional SIPRO) -->
+      <div class="card border shadow-sm mb-3" style="background-color: #f8fafc; border-color: #e2e8f0;">
+        <div class="card-body p-3">
+          <!-- Cabecera Destacada: Instrumento y Badges -->
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+            <div>
+              <span class="text-uppercase text-muted fw-bold d-block" style="font-size: 10px; letter-spacing: 0.5px;">
+                Instrumento Asociado
+              </span>
+              <h6 class="fw-bold text-dark mb-0 d-flex align-items-center gap-1.5">
+                <i class="bi bi-shield-check text-success fs-5"></i>
+                <span>{{ selectedInversion.instrumento?.nombre || '-' }}</span>
+              </h6>
+            </div>
+            <div class="d-flex flex-wrap gap-1.5">
+              <span class="badge bg-white text-dark border py-1.5 px-2">
+                ID Inv: <strong>#{{ selectedInversion.id_inversion }}</strong>
+              </span>
+              <span class="badge bg-white text-dark border py-1.5 px-2" *ngIf="selectedInversion.liquidacion">
+                Liq: <strong>{{ selectedInversion.liquidacion }}</strong>
+              </span>
+            </div>
           </div>
 
-          <div class="col-md-3">
-            <strong>Tasa Interés:</strong> {{ selectedInversion.tasa_interes ? (selectedInversion.tasa_interes + '%') : '-' }}
+          <!-- Badges de Emisor y Propietario -->
+          <div class="d-flex flex-wrap gap-2 pt-2 pb-2 border-top border-bottom mb-2.5">
+            <span class="badge bg-white text-dark border d-flex align-items-center gap-1 py-1 px-2 small">
+              <i class="bi bi-person text-secondary"></i>
+              <span>Propietario: <strong>{{ selectedInversion.propietario?.nombre || (selectedInversion.propietario?.nombres + ' ' + selectedInversion.propietario?.apellidos) || '-' }}</strong></span>
+            </span>
+            <span class="badge bg-white text-dark border d-flex align-items-center gap-1 py-1 px-2 small">
+              <i class="bi bi-building text-secondary"></i>
+              <span>Emisor: <strong>{{ selectedInversion.instrumento?.emisor?.nombre || '-' }}</strong></span>
+            </span>
+            <span class="badge bg-white text-dark border d-flex align-items-center gap-1 py-1 px-2 small" *ngIf="selectedInversion.instrumento?.tipoInversion?.nombre">
+              <i class="bi bi-tag text-secondary"></i>
+              <span>Tipo: <strong>{{ selectedInversion.instrumento.tipoInversion.nombre }}</strong></span>
+            </span>
           </div>
-          <div class="col-md-3">
-            <strong>Rendimiento:</strong> {{ selectedInversion.rendimiento_nominal ? (selectedInversion.rendimiento_nominal + '%') : (selectedInversion.tasa_mensual_real ? selectedInversion.tasa_mensual_real + '%' : '-') }}
-          </div>
-          <div class="col-md-6">
-            <strong>Instrumento:</strong> {{ selectedInversion.instrumento?.nombre || '-' }}
+
+          <!-- Grilla de Parámetros Financieros -->
+          <div class="row g-2 small">
+            <div class="col-md-3">
+              <span class="text-muted d-block" style="font-size: 11px;">Fecha Compra:</span>
+              <strong class="text-dark">{{ formatDate(selectedInversion.fecha_compra) }}</strong>
+            </div>
+            <div class="col-md-3">
+              <span class="text-muted d-block" style="font-size: 11px;">Fecha Vencimiento:</span>
+              <strong class="text-dark">{{ formatDate(selectedInversion.instrumento?.fecha_vencimiento) }}</strong>
+            </div>
+            <div class="col-md-3">
+              <span class="text-muted d-block" style="font-size: 11px;">Valor Nominal:</span>
+              <strong class="text-dark">{{ formatCurrency(selectedInversion.valor_nominal) }}</strong>
+            </div>
+            <div class="col-md-3">
+              <span class="text-muted d-block" style="font-size: 11px;">Capital Invertido:</span>
+              <strong class="text-primary">{{ formatCurrency(selectedInversion.capital_invertido) }}</strong>
+            </div>
+
+            <div class="col-md-3">
+              <span class="text-muted d-block" style="font-size: 11px;">Tasa Interés:</span>
+              <strong class="text-dark">{{ formatPercentage(selectedInversion.tasa_interes) }}</strong>
+            </div>
+            <div class="col-md-3">
+              <span class="text-muted d-block" style="font-size: 11px;">Rendimiento:</span>
+              <strong class="text-success">{{ formatPercentage(selectedInversion.rendimiento_nominal || selectedInversion.tasa_mensual_real) }}</strong>
+            </div>
+            <div class="col-md-6">
+              <span class="text-muted d-block" style="font-size: 11px;">Plazo Total del Instrumento:</span>
+              <span class="text-secondary fw-semibold">{{ getPlazoDias(selectedInversion.instrumento?.fecha_emision, selectedInversion.instrumento?.fecha_vencimiento) }}</span>
+            </div>
           </div>
         </div>
       </div>
@@ -587,12 +672,12 @@
       <div *ngIf="!loadingAmortizacion && amortizaciones.length > 0" class="row g-2 mb-3">
         <!-- Tarjeta Recibido (Cobrado) -->
         <div class="col-md-6">
-          <div class="card border-success shadow-sm h-100" style="background-color: #f0fdf4;">
-            <div class="card-header bg-success text-white py-1 px-3 d-flex justify-content-between align-items-center">
+          <div class="card border shadow-sm h-100" style="background-color: #f0fdf4; border-color: #bbf7d0;">
+            <div class="card-header bg-success text-white py-1.5 px-3 d-flex justify-content-between align-items-center">
               <span class="fw-bold small"><i class="bi bi-check-circle-fill me-1"></i> RECIBIDO (COBRADO)</span>
               <span class="fw-bold fs-6">{{ formatCurrency(totalRecibido) }}</span>
             </div>
-            <div class="card-body p-2">
+            <div class="card-body p-2.5">
               <div class="d-flex justify-content-between border-bottom pb-1 mb-1 small">
                 <span class="text-muted">Capital Recibido:</span>
                 <strong class="text-success">{{ formatCurrency(capitalRecibido) }}</strong>
@@ -611,12 +696,12 @@
 
         <!-- Tarjeta Por Recibir (Pendiente) -->
         <div class="col-md-6">
-          <div class="card border-warning shadow-sm h-100" style="background-color: #fffbeb;">
-            <div class="card-header bg-warning text-dark py-1 px-3 d-flex justify-content-between align-items-center">
-              <span class="fw-bold small"><i class="bi bi-clock-history me-1"></i> POR RECIBIR (PENDIENTE)</span>
-              <span class="fw-bold fs-6">{{ formatCurrency(totalPorRecibir) }}</span>
+          <div class="card border shadow-sm h-100" style="background-color: #fffbeb; border-color: #fde68a;">
+            <div class="card-header bg-warning-subtle text-dark border-bottom border-warning-subtle py-1.5 px-3 d-flex justify-content-between align-items-center">
+              <span class="fw-bold small text-dark"><i class="bi bi-clock-history me-1 text-warning-emphasis"></i> POR RECIBIR (PENDIENTE)</span>
+              <span class="fw-bold fs-6 text-dark">{{ formatCurrency(totalPorRecibir) }}</span>
             </div>
-            <div class="card-body p-2">
+            <div class="card-body p-2.5">
               <div class="d-flex justify-content-between border-bottom pb-1 mb-1 small">
                 <span class="text-muted">Capital por Recibir:</span>
                 <strong class="text-warning-emphasis">{{ formatCurrency(capitalPorRecibir) }}</strong>
@@ -654,14 +739,14 @@
             </tr>
           </ng-template>
           <ng-template pTemplate="body" let-amortizacion>
-            <tr [class.table-secondary]="!isCuotaCobrada(amortizacion)">
-              <td>{{ amortizacion.numero_cuota || '-' }}</td>
+            <tr [class.table-light]="!isCuotaCobrada(amortizacion)">
+              <td><strong>{{ amortizacion.numero_cuota || '-' }}</strong></td>
               <td>{{ formatDate(amortizacion.fecha_pago) }}</td>
-              <td class="text-end">{{ formatNumber(amortizacion.capital) }}</td>
-              <td class="text-end">{{ formatNumber(amortizacion.interes) }}</td>
-              <td class="text-end">{{ formatNumber(amortizacion.descuento) }}</td>
-              <td class="text-end fw-semibold text-primary">{{ formatNumber(getInteresMasPremio(amortizacion)) }}</td>
-              <td class="text-end fw-bold">{{ formatNumber(amortizacion.total) }}</td>
+              <td class="text-end">{{ formatCurrency(amortizacion.capital) }}</td>
+              <td class="text-end">{{ formatCurrency(amortizacion.interes) }}</td>
+              <td class="text-end">{{ formatCurrency(amortizacion.descuento) }}</td>
+              <td class="text-end fw-semibold text-primary">{{ formatCurrency(getInteresMasPremio(amortizacion)) }}</td>
+              <td class="text-end fw-bold">{{ formatCurrency(amortizacion.total) }}</td>
               <td class="text-center">
                 <span class="badge" [ngClass]="getEstadoAmortizacionBadgeClass(amortizacion)">
                   {{ getEstadoAmortizacionNombre(amortizacion) }}
@@ -672,11 +757,11 @@
           <ng-template pTemplate="footer">
             <tr class="fw-bold bg-light">
               <td colspan="2" class="text-end">TOTALES TABLA:</td>
-              <td class="text-end text-primary">{{ formatNumber(totalCapitalGeneral) }}</td>
-              <td class="text-end text-primary">{{ formatNumber(totalInteresGeneral) }}</td>
-              <td class="text-end text-primary">{{ formatNumber(totalPremioGeneral) }}</td>
-              <td class="text-end text-primary">{{ formatNumber(totalInteresGeneral + totalPremioGeneral) }}</td>
-              <td class="text-end text-success fs-6">{{ formatNumber(totalGeneralTotal) }}</td>
+              <td class="text-end text-primary">{{ formatCurrency(totalCapitalGeneral) }}</td>
+              <td class="text-end text-primary">{{ formatCurrency(totalInteresGeneral) }}</td>
+              <td class="text-end text-primary">{{ formatCurrency(totalPremioGeneral) }}</td>
+              <td class="text-end text-primary">{{ formatCurrency(totalInteresGeneral + totalPremioGeneral) }}</td>
+              <td class="text-end text-success fs-6">{{ formatCurrency(totalGeneralTotal) }}</td>
               <td></td>
             </tr>
           </ng-template>
