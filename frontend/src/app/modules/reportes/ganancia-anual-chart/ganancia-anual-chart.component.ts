@@ -167,6 +167,23 @@ export class GananciaAnualChartComponent implements OnInit, AfterViewInit, OnDes
       datasets: datasets
     };
 
+    // Calcular el total máximo apilado por año para dar margen superior y evitar superposición con la leyenda
+    const maxStackedTotal = labels.reduce((maxVal, _, idx) => {
+      const yearSum = datasets.reduce((sum, ds) => sum + (Number(ds.data[idx]) || 0), 0);
+      return Math.max(maxVal, yearSum);
+    }, 0);
+
+    const legendMarginPlugin = {
+      id: 'legendMargin',
+      beforeInit(chart: any) {
+        const originalFit = chart.legend.fit;
+        chart.legend.fit = function fit() {
+          originalFit.bind(chart.legend)();
+          this.height += 20;
+        };
+      }
+    };
+
     this.chartOptions = {
       responsive: true,
       maintainAspectRatio: false,
@@ -175,23 +192,42 @@ export class GananciaAnualChartComponent implements OnInit, AfterViewInit, OnDes
         intersect: false,
       },
       layout: {
-        autoPadding: false,
-        padding: { top: 20, right: 5, bottom: 5, left: 5 }
+        autoPadding: true,
+        padding: { top: 10, right: 10, bottom: 5, left: 5 }
       },
       plugins: {
-        legend: { display: true, position: 'top' },
+        legend: {
+          display: true,
+          position: 'top',
+          labels: {
+            padding: 16,
+            boxWidth: 32
+          }
+        },
         datalabels: {
-          // Solo mostrar la etiqueta en el último dataset (el de más arriba) para no repetir
+          // Solo mostrar la etiqueta en el último dataset visible para no repetir
           display: (context: any) => {
-            return context.datasetIndex === context.chart.data.datasets.length - 1;
+            const chart = context.chart;
+            let lastVisibleIndex = -1;
+            for (let i = chart.data.datasets.length - 1; i >= 0; i--) {
+              if (chart.isDatasetVisible(i)) {
+                lastVisibleIndex = i;
+                break;
+              }
+            }
+            return context.datasetIndex === lastVisibleIndex;
           },
           anchor: 'end',
           align: 'top',
+          offset: 4,
           formatter: (value: number, context: any) => {
-            // Calcular el total de toda la pila para este índice
+            // Calcular el total de los datasets visibles para este índice
+            const chart = context.chart;
             let total = 0;
-            context.chart.data.datasets.forEach((dataset: any) => {
-              total += Number(dataset.data[context.dataIndex]) || 0;
+            chart.data.datasets.forEach((dataset: any, dsIdx: number) => {
+              if (chart.isDatasetVisible(dsIdx)) {
+                total += Number(dataset.data[context.dataIndex]) || 0;
+              }
             });
             return total !== 0 ? this.formatCurrencyShort(total) : '';
           },
@@ -216,7 +252,8 @@ export class GananciaAnualChartComponent implements OnInit, AfterViewInit, OnDes
             font: { size: 11 },
             padding: 4
           },
-          beginAtZero: true
+          beginAtZero: true,
+          suggestedMax: maxStackedTotal > 0 ? maxStackedTotal * 1.15 : undefined
         }
       }
     };
@@ -229,7 +266,8 @@ export class GananciaAnualChartComponent implements OnInit, AfterViewInit, OnDes
       this.chart = new Chart(ctx, {
         type: 'bar',
         data: this.chartData,
-        options: this.chartOptions
+        options: this.chartOptions,
+        plugins: [legendMarginPlugin]
       });
     } catch (error) {
       console.error('Error al crear el chart:', error);
