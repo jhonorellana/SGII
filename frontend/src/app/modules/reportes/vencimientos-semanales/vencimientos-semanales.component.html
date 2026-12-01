@@ -252,23 +252,23 @@
     </div>
 
     <!-- Nota explicativa -->
-    <div class="alert alert-info mb-4" *ngIf="esLunes">
-      <small>
-        <i class="bi bi-info-circle me-2"></i>
-        <strong>Vista consolidada para lunes:</strong> Incluye vencimientos de sábado, domingo y lunes,
-        ya que los bancos no realizan transferencias en fines de semana. Los pagos están agrupados por
-        Propietario + Emisor + Tipo de Inversión para facilitar la conciliación bancaria.
-      </small>
+    <div class="card border mb-4 shadow-xs" style="background-color: #f8fafc; border-color: #e2e8f0;" *ngIf="esLunes">
+      <div class="card-body py-2.5 px-3 small text-secondary d-flex align-items-center gap-2.5">
+        <i class="bi bi-info-circle text-success fs-5"></i>
+        <div>
+          <strong class="text-dark">Vista consolidada para lunes:</strong> Incluye vencimientos de sábado, domingo y lunes, ya que los bancos no realizan transferencias en fines de semana. Los pagos están agrupados por Propietario + Emisor + Tipo de Inversión para facilitar la conciliación bancaria.
+        </div>
+      </div>
     </div>
 
     <!-- Nota explicativa normal -->
-    <div class="alert alert-info mb-4" *ngIf="!esLunes">
-      <small>
-        <i class="bi bi-info-circle me-2"></i>
-        <strong>Vista consolidada para conciliación bancaria:</strong> Los pagos están agrupados por Propietario + Emisor + Tipo de Inversión,
-        ya que las entidades financieras consolidan múltiples inversiones en una sola transferencia.
-        Esto refleja cómo llegan realmente los depósitos al banco.
-      </small>
+    <div class="card border mb-4 shadow-xs" style="background-color: #f8fafc; border-color: #e2e8f0;" *ngIf="!esLunes">
+      <div class="card-body py-2.5 px-3 small text-secondary d-flex align-items-center gap-2.5">
+        <i class="bi bi-info-circle text-success fs-5"></i>
+        <div>
+          <strong class="text-dark">Vista consolidada para conciliación bancaria:</strong> Los pagos están agrupados por Propietario + Emisor + Tipo de Inversión, ya que las entidades financieras consolidan múltiples inversiones en una sola transferencia. Esto refleja cómo llegan realmente los depósitos al banco.
+        </div>
+      </div>
     </div>
 
     <!-- Tabla de Detalle del Lunes (solo si es lunes) -->
@@ -823,9 +823,9 @@
     <p class="mt-2 text-muted small">Consultando bitácora histórica de pagos...</p>
   </div>
 
-  <div *ngIf="!loadingHistorial && historialPagos.length === 0" class="alert alert-info text-center py-4">
-    <i class="bi bi-info-circle fs-4 d-block mb-1"></i>
-    Esta cuota no registra pagos parciales ni abonos divididos en el historial.
+  <div *ngIf="!loadingHistorial && historialPagos.length === 0" class="p-4 rounded border text-center text-muted my-3" style="background-color: #f8fafc; border-color: #e2e8f0;">
+    <i class="bi bi-clock-history fs-3 d-block mb-1 text-secondary"></i>
+    <span>Esta cuota no registra pagos parciales ni abonos divididos en el historial.</span>
   </div>
 
   <div *ngIf="!loadingHistorial && historialPagos.length > 0" class="table-responsive">

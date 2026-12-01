@@ -168,20 +168,23 @@
                 </div>
                 <div class="row mt-3">
                   <div class="col-md-12">
-                    <div class="alert alert-info">
-                      <small class="d-block">
-                        <strong>Parámetros de Cálculo:</strong>
-                        Método {{ tipoAmortizacionDisplay }} |
-                        Plazo: {{ calcularPlazoMeses() }} meses |
-                        Frecuencia: {{ generacionForm.value?.frecuencia_pago || 1 }} {{ getFrecuenciaTexto() }}
-                      </small>
-                      <hr class="my-2">
-                      <small class="d-block text-muted">
-                        <strong>Fuente de Datos:</strong><br>
-                        📊 <strong>Desde Tabla Inversión:</strong> valor_nominal, capital_invertido, tasa_interes, fecha_compra, interes_acumulado_previo<br>
-                        🗓️ <strong>Desde Tabla Instrumento:</strong> fecha_emision, fecha_vencimiento, valor_interes, fechas_recuperacion<br>
-                        🏷️ <strong>Desde Catálogo Valor:</strong> tipo_instrumento (descripción)
-                      </small>
+                    <div class="card border shadow-xs" style="background-color: #f8fafc; border-color: #e2e8f0;">
+                      <div class="card-body p-3">
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                          <i class="bi bi-sliders text-success"></i>
+                          <strong class="text-dark small">Parámetros de Cálculo:</strong>
+                          <span class="text-secondary small">Método {{ tipoAmortizacionDisplay }} &bull; Plazo: {{ calcularPlazoMeses() }} meses &bull; Frecuencia: {{ generacionForm.value?.frecuencia_pago || 1 }} {{ getFrecuenciaTexto() }}</span>
+                        </div>
+                        <hr class="my-2" style="border-color: #e2e8f0;">
+                        <div class="small text-muted">
+                          <strong class="text-secondary d-block mb-1">Fuentes de Datos:</strong>
+                          <div class="d-flex flex-wrap gap-2">
+                            <span class="badge bg-white text-secondary border">📊 Inversión: nominal, capital, tasa, fecha compra, interés acum.</span>
+                            <span class="badge bg-white text-secondary border">🗓️ Instrumento: fechas, cupón, recuperación</span>
+                            <span class="badge bg-white text-secondary border">🏷️ Catálogo: tipo instrumento</span>
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>

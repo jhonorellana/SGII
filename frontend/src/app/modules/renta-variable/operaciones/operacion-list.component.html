@@ -175,9 +175,9 @@
 
         <!-- Stock Disponible (Solo Informativo si aplica) -->
         <div class="col-12" *ngIf="stockDisponible !== null || cargandoStock">
-          <div class="alert alert-info py-2 px-3 m-0 d-flex justify-content-between align-items-center text-sm">
-            <span><i class="pi pi-info-circle me-1"></i> Stock disponible de acciones:</span>
-            <span class="font-bold" *ngIf="!cargandoStock">{{ formatNumber(stockDisponible, 4) }} acciones</span>
+          <div class="p-2.5 px-3 rounded border bg-light d-flex justify-content-between align-items-center small text-secondary shadow-xs" style="border-color: #e2e8f0; background-color: #f8fafc !important;">
+            <span class="d-flex align-items-center gap-1.5"><i class="bi bi-pie-chart text-success"></i> Stock disponible de acciones:</span>
+            <span class="fw-bold text-dark fs-6" *ngIf="!cargandoStock">{{ formatNumber(stockDisponible, 4) }} acciones</span>
             <span class="text-muted" *ngIf="cargandoStock"><i class="pi pi-spin pi-spinner"></i> Consultando...</span>
           </div>
         </div>
