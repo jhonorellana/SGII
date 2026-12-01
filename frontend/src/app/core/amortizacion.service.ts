@@ -20,6 +20,10 @@ export interface Amortizacion {
   inversion?: any;
   estadoAmortizacion?: any;
   estado_amortizacion?: any; // Para datos del backend con snake_case
+  replicar_fecha_relacionadas?: boolean;
+  ids_amortizaciones_relacionadas?: number[];
+  total_cuotas_actualizadas?: number;
+  replicado_grupo?: boolean;
 }
 
 @Injectable({
@@ -89,5 +93,14 @@ export class AmortizacionService {
       id_inversion: idInversion,
       fecha_venta: fechaVenta
     });
+  }
+// Método para consultar otras cuotas del mismo instrumento y propietario que vencen el mismo día
+  getCuotasRelacionadasVencimiento(id: number): Observable<any> {
+    return this.http.get(`${this.apiUrl}/${id}/cuotas-relacionadas-vencimiento`);
+  }
+
+  // Método para cambiar la fecha de pago a un grupo de cuotas seleccionadas
+  cambiarFechaGrupo(data: { id_amortizaciones: number[]; nueva_fecha_pago: string }): Observable<any> {
+    return this.http.post(`${this.apiUrl}/cambiar-fecha-grupo`, data);
   }
 }

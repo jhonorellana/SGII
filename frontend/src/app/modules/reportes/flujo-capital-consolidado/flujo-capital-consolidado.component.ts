@@ -10,7 +10,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import 'jspdf-autotable';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule } from '@angular/forms';
+import { ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { ToastModule } from 'primeng/toast';
 import { ButtonModule } from 'primeng/button';
 import { DropdownModule } from 'primeng/dropdown';
@@ -47,6 +47,7 @@ export interface FlujoCapitalItem {
   imports: [
     CommonModule,
     ReactiveFormsModule,
+    FormsModule,
     ToastModule,
     ButtonModule,
     DropdownModule,
@@ -129,6 +130,9 @@ export class FlujoCapitalConsolidadoComponent implements OnInit, OnChanges {
   editingAmortizacionId: number | null = null;
   amortizacionOriginal: any = null;
   selectedAmortizacionDetalle: any = null;
+  cuotasRelacionadas: any[] = [];
+  cargandoCuotasRelacionadas: boolean = false;
+  replicarFechaRelacionadas: boolean = false;
   
   // Resumen de Inversión
   inversionResumen: any = null;
@@ -1153,6 +1157,24 @@ export class FlujoCapitalConsolidadoComponent implements OnInit, OnChanges {
     this.loadingAmortizacion = true;
     this.displayEditAmortizacionDialog = true;
     this.editingAmortizacionId = item.id_amortizacion;
+    this.cuotasRelacionadas = [];
+    this.replicarFechaRelacionadas = false;
+    this.cargandoCuotasRelacionadas = true;
+
+    // Consultar otras cuotas vinculadas al mismo instrumento y propietario
+    this.amortizacionService.getCuotasRelacionadasVencimiento(item.id_amortizacion).subscribe({
+      next: (res: any) => {
+        this.cargandoCuotasRelacionadas = false;
+        if (res && res.success && res.cuotas) {
+          this.cuotasRelacionadas = res.cuotas;
+          this.replicarFechaRelacionadas = this.cuotasRelacionadas.length > 0;
+        }
+      },
+      error: (err) => {
+        this.cargandoCuotasRelacionadas = false;
+        console.warn('No se pudieron consultar cuotas relacionadas:', err);
+      }
+    });
 
     // Pre-calcular fechas iniciales desde item para disponibilidad inmediata
     const initialFechaCompra = this.formatDateOnlyString(item.fecha_compra);
@@ -1279,7 +1301,9 @@ export class FlujoCapitalConsolidadoComponent implements OnInit, OnChanges {
       capital: formValues.capital,
       interes: formValues.interes,
       descuento: formValues.descuento,
-      total: Number(formValues.capital) + Number(formValues.interes) + Number(formValues.descuento)
+      total: Number(formValues.capital) + Number(formValues.interes) + Number(formValues.descuento),
+      replicar_fecha_relacionadas: this.replicarFechaRelacionadas,
+      ids_amortizaciones_relacionadas: this.cuotasRelacionadas.map(c => c.id_amortizacion)
     };
 
     this.amortizacionService.update(this.editingAmortizacionId, updateData).subscribe({
@@ -1288,7 +1312,10 @@ export class FlujoCapitalConsolidadoComponent implements OnInit, OnChanges {
         this.displayEditAmortizacionDialog = false;
         this.selectedAmortizacionDetalle = null;
         this.inversionResumen = null;
-        this.messageService.add({severity: 'success', summary: 'Éxito', detail: 'Amortización actualizada correctamente'});
+        const msg = (this.replicarFechaRelacionadas && this.cuotasRelacionadas.length > 0)
+          ? `Amortización y ${this.cuotasRelacionadas.length} cuotas del grupo actualizadas correctamente`
+          : 'Amortización actualizada correctamente';
+        this.messageService.add({severity: 'success', summary: 'Éxito', detail: msg});
         
         // Recargar detalle si es posible
         if (this.lastParams) {

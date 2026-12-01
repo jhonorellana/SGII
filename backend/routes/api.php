@@ -116,11 +116,13 @@ Route::apiResource('inversiones', InversionController::class);
 
 // Rutas de Amortizaciones (temporalmente sin autenticación para pruebas)
 Route::get('amortizaciones/proximas', [AmortizacionController::class, 'getProximas']);
+Route::post('amortizaciones/cambiar-fecha-grupo', [AmortizacionController::class, 'cambiarFechaGrupo']);
 Route::apiResource('amortizaciones', AmortizacionController::class);
 Route::get('amortizaciones/inversion/{idInversion}', [AmortizacionController::class, 'getByInversion']);
 Route::post('amortizaciones/desactivar-por-fecha-inversion', [AmortizacionController::class, 'desactivarPorFechaInversion']);
 Route::post('amortizaciones/{id}/pago-parcial', [AmortizacionController::class, 'pagoParcial']);
 Route::get('amortizaciones/{id}/historial-pagos', [AmortizacionController::class, 'obtenerHistorialPagos']);
+Route::get('amortizaciones/{id}/cuotas-relacionadas-vencimiento', [AmortizacionController::class, 'obtenerCuotasRelacionadasVencimiento']);
 
 // Rutas de Generación de Amortizaciones (temporalmente sin autenticación para pruebas)
 Route::post('amortizaciones/generar', [AmortizacionGeneracionController::class, 'generar']);

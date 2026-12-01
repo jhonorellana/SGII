@@ -1,5 +1,5 @@
 import { Component, OnInit, OnDestroy, ViewChild, ElementRef } from '@angular/core';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
@@ -32,6 +32,7 @@ import { createStackedTooltipOptions } from '../../../core/utils/chart-options.u
   imports: [
     CommonModule,
     ReactiveFormsModule,
+    FormsModule,
     ToastModule,
     ButtonModule,
     DropdownModule,
@@ -92,6 +93,14 @@ export class VencimientosSemanalesComponent implements OnInit, OnDestroy {
   displaySelectorInstrumentosDialog = false;
   instrumentosDisponibles: Array<{ id_inversion: number; id_amortizacion: number; raw: string }> = [];
   itemAgrupadoSeleccionado: any = null;
+  mostrarCambioFechaGrupo = false;
+  nuevaFechaGrupo: Date | null = null;
+  guardandoFechaGrupo = false;
+
+  // Propiedades para cuotas relacionadas del mismo instrumento y propietario
+  cuotasRelacionadas: any[] = [];
+  cargandoCuotasRelacionadas = false;
+  replicarFechaRelacionadas = false;
 
   public barChartPlugins = [ChartDataLabels];
 
@@ -845,6 +854,8 @@ export class VencimientosSemanalesComponent implements OnInit, OnDestroy {
     } else if (pairs.length > 1) {
       this.instrumentosDisponibles = pairs;
       this.itemAgrupadoSeleccionado = item;
+      this.mostrarCambioFechaGrupo = false;
+      this.nuevaFechaGrupo = null;
       this.displaySelectorInstrumentosDialog = true;
     }
   }
@@ -869,6 +880,24 @@ export class VencimientosSemanalesComponent implements OnInit, OnDestroy {
     this.editingAmortizacionId = id_amortizacion;
     this.selectedAmortizacionDetalle = null;
     this.inversionResumen = null;
+    this.cuotasRelacionadas = [];
+    this.replicarFechaRelacionadas = false;
+    this.cargandoCuotasRelacionadas = true;
+
+    // Consultar otras cuotas vinculadas al mismo instrumento y propietario
+    this.amortizacionService.getCuotasRelacionadasVencimiento(id_amortizacion).subscribe({
+      next: (res: any) => {
+        this.cargandoCuotasRelacionadas = false;
+        if (res && res.success && res.cuotas) {
+          this.cuotasRelacionadas = res.cuotas;
+          this.replicarFechaRelacionadas = this.cuotasRelacionadas.length > 0;
+        }
+      },
+      error: (err) => {
+        this.cargandoCuotasRelacionadas = false;
+        console.warn('No se pudieron consultar cuotas relacionadas:', err);
+      }
+    });
 
     forkJoin({
       inv: this.inversionService.getById(id_inversion),
@@ -979,7 +1008,9 @@ export class VencimientosSemanalesComponent implements OnInit, OnDestroy {
       capital: formValues.capital,
       interes: formValues.interes,
       descuento: formValues.descuento,
-      total: Number(formValues.capital) + Number(formValues.interes) + Number(formValues.descuento)
+      total: Number(formValues.capital) + Number(formValues.interes) + Number(formValues.descuento),
+      replicar_fecha_relacionadas: this.replicarFechaRelacionadas,
+      ids_amortizaciones_relacionadas: this.cuotasRelacionadas.map(c => c.id_amortizacion)
     };
 
     this.amortizacionService.update(this.editingAmortizacionId, updateData).subscribe({
@@ -988,7 +1019,10 @@ export class VencimientosSemanalesComponent implements OnInit, OnDestroy {
         this.displayEditAmortizacionDialog = false;
         this.selectedAmortizacionDetalle = null;
         this.inversionResumen = null;
-        this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Amortización actualizada correctamente' });
+        const msg = (this.replicarFechaRelacionadas && this.cuotasRelacionadas.length > 0)
+          ? `Amortización y ${this.cuotasRelacionadas.length} cuotas del grupo actualizadas correctamente`
+          : 'Amortización actualizada correctamente';
+        this.messageService.add({ severity: 'success', summary: 'Éxito', detail: msg });
 
         if (this.detalleSeleccionado) {
           this.recargarDetalle();
@@ -999,6 +1033,55 @@ export class VencimientosSemanalesComponent implements OnInit, OnDestroy {
         this.loadingAmortizacion = false;
         console.error('Error actualizando amortización:', err);
         this.messageService.add({ severity: 'error', summary: 'Error', detail: 'No se pudo actualizar la amortización' });
+      }
+    });
+  }
+
+toggleCambioFechaGrupo(): void {
+    this.mostrarCambioFechaGrupo = !this.mostrarCambioFechaGrupo;
+    if (this.mostrarCambioFechaGrupo && !this.nuevaFechaGrupo) {
+      this.nuevaFechaGrupo = null;
+    }
+  }
+
+  aplicarCambioFechaGrupo(): void {
+    if (!this.nuevaFechaGrupo || !this.instrumentosDisponibles || this.instrumentosDisponibles.length === 0) {
+      this.messageService.add({ severity: 'warn', summary: 'Atención', detail: 'Seleccione una fecha de pago válida' });
+      return;
+    }
+
+    const ids = this.instrumentosDisponibles.map(p => p.id_amortizacion).filter(Boolean);
+    if (ids.length === 0) return;
+
+    this.guardandoFechaGrupo = true;
+    const fechaStr = this.formatDate(this.nuevaFechaGrupo);
+
+    this.amortizacionService.cambiarFechaGrupo({
+      id_amortizaciones: ids,
+      nueva_fecha_pago: fechaStr
+    }).subscribe({
+      next: (res: any) => {
+        this.guardandoFechaGrupo = false;
+        this.displaySelectorInstrumentosDialog = false;
+        this.mostrarCambioFechaGrupo = false;
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Éxito',
+          detail: res.message || `Se actualizó la fecha de pago a ${fechaStr} para las ${ids.length} inversiones`
+        });
+        if (this.detalleSeleccionado) {
+          this.recargarDetalle();
+        }
+        this.generarReporte(false);
+      },
+      error: (err) => {
+        this.guardandoFechaGrupo = false;
+        console.error('Error al cambiar fecha grupal:', err);
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Error',
+          detail: err.error?.message || 'No se pudo actualizar la fecha del grupo'
+        });
       }
     });
   }

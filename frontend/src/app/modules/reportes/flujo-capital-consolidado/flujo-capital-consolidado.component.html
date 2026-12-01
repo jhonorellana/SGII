@@ -538,6 +538,30 @@
             <input pInputText type="number" formControlName="descuento" step="0.01" class="form-control" placeholder="0.00">
           </div>
         </div>
+
+        <!-- Bloque de Réplica de Fecha para Inversiones del Mismo Instrumento y Propietario -->
+        <div class="col-12 mt-1 mb-2" *ngIf="cuotasRelacionadas.length > 0">
+          <div class="card border rounded-3 p-3 shadow-xs" style="background-color: #f8fafc; border-color: #cbd5e1;">
+            <div class="form-check form-switch d-flex align-items-center gap-2 mb-1">
+              <input class="form-check-input ms-0" type="checkbox" id="checkReplicarFechaFlujo"
+                     [checked]="replicarFechaRelacionadas" (change)="replicarFechaRelacionadas = $any($event.target).checked"
+                     style="cursor: pointer; width: 2.2em; height: 1.15em;">
+              <label class="form-check-label fw-bold text-dark small mb-0 cursor-pointer" for="checkReplicarFechaFlujo" style="cursor: pointer;">
+                Replicar este cambio de fecha a las demás inversiones del mismo instrumento y propietario
+              </label>
+            </div>
+            <div class="small text-secondary ps-4 pt-1">
+              <span class="d-block mb-1.5">
+                Se encontraron <strong>{{ cuotasRelacionadas.length }}</strong> cuota(s) vinculada(s) que vencen en la misma fecha ({{ formatDate(amortizacionOriginal?.fecha_pago) }}):
+              </span>
+              <div class="d-flex flex-wrap gap-1.5">
+                <span class="badge bg-white text-secondary border px-2.5 py-1.5 shadow-2xs" *ngFor="let c of cuotasRelacionadas">
+                  <i class="bi bi-file-earmark-text text-success me-1"></i> Inversión #{{ c.id_inversion }} &bull; Cuota #{{ c.numero_cuota }} (${{ formatCurrency(c.total) }})
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </form>
 

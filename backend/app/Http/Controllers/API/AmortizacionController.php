@@ -136,21 +136,68 @@ class AmortizacionController extends Controller
             return response()->json(['errors' => $validator->errors()], Response::HTTP_BAD_REQUEST);
         }
 
-        $amortizacion->update([
-            'id_inversion' => $request->id_inversion,
-            'numero_cuota' => $request->numero_cuota,
-            'fecha_pago' => $request->fecha_pago,
-            'interes' => $request->interes,
-            'capital' => $request->capital,
-            'descuento' => $request->descuento,
-            'total' => $request->total ?? (($request->interes ?? 0) + ($request->capital ?? 0) + ($request->descuento ?? 0)), // Calcular total si no se proporciona
-            'int_parcial' => $request->int_parcial,
-            'retencion' => $request->retencion,
-            'id_estado_amortizacion' => $request->id_estado_amortizacion,
-            'fecha_actualizacion' => now()
-        ]);
+        $fechaOriginal = $amortizacion->getRawOriginal('fecha_pago') ?? $amortizacion->fecha_pago;
+        $nuevaFechaPago = $request->fecha_pago;
+        $replicarRelacionadas = filter_var($request->input('replicar_fecha_relacionadas', false), FILTER_VALIDATE_BOOLEAN);
+        $totalActualizadas = 1;
 
-        return response()->json($amortizacion->load(['inversion', 'inversion.instrumento.emisor', 'inversion.propietario', 'estadoAmortizacion']), Response::HTTP_OK);
+        DB::beginTransaction();
+        try {
+            $amortizacion->update([
+                'id_inversion' => $request->id_inversion,
+                'numero_cuota' => $request->numero_cuota,
+                'fecha_pago' => $nuevaFechaPago,
+                'interes' => $request->interes,
+                'capital' => $request->capital,
+                'descuento' => $request->descuento,
+                'total' => $request->total ?? (($request->interes ?? 0) + ($request->capital ?? 0) + ($request->descuento ?? 0)),
+                'int_parcial' => $request->int_parcial,
+                'retencion' => $request->retencion,
+                'id_estado_amortizacion' => $request->id_estado_amortizacion,
+                'fecha_actualizacion' => now()
+            ]);
+
+            if ($replicarRelacionadas) {
+                $inversionOrigen = $amortizacion->inversion;
+                if ($inversionOrigen && $inversionOrigen->id_instrumento && $inversionOrigen->id_propietario) {
+                    $cuotasRelacionadasQuery = Amortizacion::whereHas('inversion', function ($q) use ($inversionOrigen) {
+                            $q->where('id_instrumento', $inversionOrigen->id_instrumento)
+                              ->where('id_propietario', $inversionOrigen->id_propietario)
+                              ->where('eliminado', 0);
+                        })
+                        ->where('fecha_pago', $fechaOriginal)
+                        ->where('id_amortizacion', '!=', $amortizacion->id_amortizacion)
+                        ->where('eliminado', 0)
+                        ->whereIn('id_estado_amortizacion', [134, 135, 136]);
+
+                    if ($request->has('ids_amortizaciones_relacionadas') && is_array($request->ids_amortizaciones_relacionadas)) {
+                        $cuotasRelacionadasQuery->whereIn('id_amortizacion', $request->ids_amortizaciones_relacionadas);
+                    }
+
+                    $cuotasActualizadas = $cuotasRelacionadasQuery->update([
+                        'fecha_pago' => $nuevaFechaPago,
+                        'fecha_actualizacion' => now()
+                    ]);
+
+                    $totalActualizadas += $cuotasActualizadas;
+                }
+            }
+
+            DB::commit();
+
+            $resultado = $amortizacion->load(['inversion', 'inversion.instrumento.emisor', 'inversion.propietario', 'estadoAmortizacion']);
+            $responseData = $resultado->toArray();
+            $responseData['total_cuotas_actualizadas'] = $totalActualizadas;
+            $responseData['replicado_grupo'] = $replicarRelacionadas;
+
+            return response()->json($responseData, Response::HTTP_OK);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Error actualizando amortización:', ['error' => $e->getMessage()]);
+            return response()->json([
+                'message' => 'Error al actualizar la amortización: ' . $e->getMessage()
+            ], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
     }
 
     /**
@@ -454,5 +501,129 @@ class AmortizacionController extends Controller
             'success' => true,
             'data' => $historial
         ], Response::HTTP_OK);
+    }
+
+    /**
+     * Obtener otras cuotas que vencen en la misma fecha para el mismo instrumento y propietario.
+     */
+    public function obtenerCuotasRelacionadasVencimiento($id)
+    {
+        $amortizacion = Amortizacion::with(['inversion.instrumento.emisor', 'inversion.propietario'])->find($id);
+
+        if (!$amortizacion) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Amortización no encontrada'
+            ], Response::HTTP_NOT_FOUND);
+        }
+
+        $inversion = $amortizacion->inversion;
+        if (!$inversion || !$inversion->id_instrumento || !$inversion->id_propietario) {
+            return response()->json([
+                'success' => true,
+                'total_relacionadas' => 0,
+                'cuotas' => []
+            ], Response::HTTP_OK);
+        }
+
+        $fechaOriginal = $amortizacion->getRawOriginal('fecha_pago') ?? $amortizacion->fecha_pago;
+        if ($fechaOriginal instanceof \DateTimeInterface) {
+            $fechaOriginal = $fechaOriginal->format('Y-m-d');
+        } elseif (is_string($fechaOriginal)) {
+            $fechaOriginal = substr($fechaOriginal, 0, 10);
+        }
+
+        $cuotas = Amortizacion::whereHas('inversion', function ($q) use ($inversion) {
+                $q->where('id_instrumento', $inversion->id_instrumento)
+                  ->where('id_propietario', $inversion->id_propietario)
+                  ->where('eliminado', 0);
+            })
+            ->where('fecha_pago', $fechaOriginal)
+            ->where('id_amortizacion', '!=', $amortizacion->id_amortizacion)
+            ->where('eliminado', 0)
+            ->whereIn('id_estado_amortizacion', [134, 135, 136])
+            ->with([
+                'inversion:id_inversion,id_instrumento,id_propietario,liquidacion,valor_nominal',
+                'inversion.instrumento:id_instrumento,nombre,id_emisor',
+                'inversion.instrumento.emisor:id_emisor,nombre',
+                'inversion.propietario:id_persona,nombres,apellidos',
+                'estadoAmortizacion:id_catalogo_valor,nombre'
+            ])
+            ->orderBy('id_amortizacion', 'asc')
+            ->get();
+
+        $formateadas = $cuotas->map(function ($c) {
+            return [
+                'id_amortizacion' => $c->id_amortizacion,
+                'id_inversion' => $c->id_inversion,
+                'numero_cuota' => $c->numero_cuota,
+                'fecha_pago' => $c->fecha_pago,
+                'capital' => (float) $c->capital,
+                'interes' => (float) $c->interes,
+                'descuento' => (float) $c->descuento,
+                'total' => (float) ($c->total ?? ($c->capital + $c->interes + $c->descuento)),
+                'liquidacion' => $c->inversion->liquidacion ?? null,
+                'estado' => $c->estadoAmortizacion->nombre ?? null
+            ];
+        });
+
+        return response()->json([
+            'success' => true,
+            'id_amortizacion_origen' => (int) $id,
+            'id_instrumento' => $inversion->id_instrumento,
+            'nombre_instrumento' => $inversion->instrumento->nombre ?? null,
+            'id_propietario' => $inversion->id_propietario,
+            'propietario' => $inversion->propietario ? trim($inversion->propietario->nombres . ' ' . $inversion->propietario->apellidos) : null,
+            'fecha_original' => $fechaOriginal,
+            'total_relacionadas' => $formateadas->count(),
+            'cuotas' => $formateadas
+        ], Response::HTTP_OK);
+    }
+
+    /**
+     * Cambiar la fecha de pago a un grupo de amortizaciones seleccionadas.
+     */
+    public function cambiarFechaGrupo(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id_amortizaciones' => 'required|array|min:1',
+            'id_amortizaciones.*' => 'integer|exists:amortizacion,id_amortizacion',
+            'nueva_fecha_pago' => 'required|date'
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'errors' => $validator->errors()
+            ], Response::HTTP_BAD_REQUEST);
+        }
+
+        $ids = $request->id_amortizaciones;
+        $nuevaFecha = $request->nueva_fecha_pago;
+
+        DB::beginTransaction();
+        try {
+            $actualizadas = Amortizacion::whereIn('id_amortizacion', $ids)
+                ->where('eliminado', 0)
+                ->update([
+                    'fecha_pago' => $nuevaFecha,
+                    'fecha_actualizacion' => now()
+                ]);
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => "Se actualizó la fecha de pago a {$nuevaFecha} para {$actualizadas} cuota(s).",
+                'cuotas_actualizadas' => $actualizadas
+            ], Response::HTTP_OK);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Error en cambio masivo de fecha de amortizaciones:', ['error' => $e->getMessage()]);
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al actualizar las fechas: ' . $e->getMessage()
+            ], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
     }
 }
