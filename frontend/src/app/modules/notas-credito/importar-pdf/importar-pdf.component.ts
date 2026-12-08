@@ -258,7 +258,39 @@ export class ImportarPdfComponent implements OnInit {
 
   get totalFlujoModal(): number {
     const cuotas = this.selectedItemForAmortizacion?.tabla_amortizacion_preview?.cuotas || [];
-    return cuotas.reduce((acc, c) => acc + (c.flujo || 0), 0);
+    return cuotas.reduce((acc, c) => acc + (Number(c.flujo) || 0), 0);
+  }
+
+  get totalCapitalRetornoModal(): number {
+    const cuotas = this.selectedItemForAmortizacion?.tabla_amortizacion_preview?.cuotas || [];
+    return cuotas.reduce((acc, c) => acc + (Number(c.capital_retorno) || 0), 0);
+  }
+
+  get totalInteresParcialModal(): number {
+    const cuotas = this.selectedItemForAmortizacion?.tabla_amortizacion_preview?.cuotas || [];
+    return cuotas.reduce((acc, c) => acc + (Number(c.interes_parcial) || 0), 0);
+  }
+
+  get totalPremioModal(): number {
+    const cuotas = this.selectedItemForAmortizacion?.tabla_amortizacion_preview?.cuotas || [];
+    return cuotas.reduce((acc, c) => acc + (Number(c.premio) || 0), 0);
+  }
+
+  get totalCuotaModal(): number {
+    const cuotas = this.selectedItemForAmortizacion?.tabla_amortizacion_preview?.cuotas || [];
+    return cuotas.reduce((acc, c) => acc + (Number(c.interes_total) || 0), 0);
+  }
+
+  copiarCodigoVector(codigo?: string | null): void {
+    if (!codigo) return;
+    navigator.clipboard?.writeText(codigo).then(() => {
+      this.messageService.add({
+        severity: 'success',
+        summary: 'Copiado',
+        detail: `Código Vector ${codigo} copiado al portapapeles`,
+        life: 2000
+      });
+    });
   }
 
   confirmarImportacion(): void {

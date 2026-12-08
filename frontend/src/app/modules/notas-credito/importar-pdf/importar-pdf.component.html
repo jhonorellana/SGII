@@ -432,79 +432,114 @@
   <p-dialog
     [(visible)]="amortizacionModalVisible"
     [modal]="true"
+    [closable]="true"
+    [dismissableMask]="true"
     [style]="{ width: '90vw', maxWidth: '1080px' }"
     [draggable]="false"
     [resizable]="false"
+    styleClass="app-custom-modal"
     [header]="'Previsualización de Tabla de Amortización (' + (selectedItemForAmortizacion?.tipo_titulo === 'TITULARIZACION' ? 'Titularización VTC' : (selectedItemForAmortizacion?.tipo_titulo === 'OBLIGACION' ? 'Obligación Corporativa' : 'Bono del Estado')) + ')'">
 
-    <div *ngIf="selectedItemForAmortizacion && selectedItemForAmortizacion.tabla_amortizacion_preview as preview">
-      <!-- Resumen superior del Bono -->
-      <div class="bg-light rounded p-3 mb-3 border">
-        <div class="row g-2 align-items-center">
-          <div class="col-12 col-md-4">
-            <div class="text-muted small">Instrumento / Liquidación</div>
-            <div class="fw-bold text-dark">{{ selectedItemForAmortizacion.instrumento_detectado }}</div>
-            <div class="small font-monospace text-primary">
+    <div *ngIf="selectedItemForAmortizacion && selectedItemForAmortizacion.tabla_amortizacion_preview as preview" class="d-flex flex-column gap-3">
+      <!-- 1. Ficha Ejecutiva del Instrumento -->
+      <div class="amort-summary-card overflow-hidden shadow-xs">
+        <div class="bg-white border-bottom px-3 py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div class="d-flex align-items-center gap-2">
+            <i class="bi bi-shield-check text-success fs-5"></i>
+            <div>
+              <span class="text-uppercase text-muted fw-bold d-block" style="font-size: 10px; letter-spacing: 0.4px;">Instrumento Financiero</span>
+              <span class="fw-bold text-dark fs-6">{{ selectedItemForAmortizacion.instrumento_detectado }}</span>
+            </div>
+          </div>
+          <div class="d-flex align-items-center flex-wrap gap-1.5">
+            <span class="badge bg-light text-dark border px-2 py-1 fw-semibold">
               Liq: {{ selectedItemForAmortizacion.liquidacion }} ({{ selectedItemForAmortizacion.bolsa }})
-              <span *ngIf="selectedItemForAmortizacion.codigo_vector"> | Vec: {{ selectedItemForAmortizacion.codigo_vector }}</span>
-            </div>
+            </span>
+            <button
+              *ngIf="selectedItemForAmortizacion.codigo_vector"
+              type="button"
+              class="badge bg-white text-secondary border px-2 py-1 fw-normal cursor-pointer"
+              title="Clic para copiar Código Vector"
+              (click)="copiarCodigoVector(selectedItemForAmortizacion.codigo_vector)">
+              Vec: {{ selectedItemForAmortizacion.codigo_vector }}
+              <i class="bi bi-clipboard ms-1 text-success"></i>
+            </button>
           </div>
-          <div class="col-6 col-md-2">
-            <div class="text-muted small">Valor Nominal</div>
-            <div class="fw-bold font-monospace">{{ selectedItemForAmortizacion.valor_nominal | currency:'USD':'symbol':'1.2-2' }}</div>
-            <div class="small text-muted">Tasa: {{ selectedItemForAmortizacion.tasa_interes | number:'1.2-2' }}%</div>
+        </div>
+
+        <div class="px-3 py-2.5 amort-meta-grid">
+          <div>
+            <span class="text-muted d-block" style="font-size: 11px;">Valor Nominal / Tasa</span>
+            <span class="fw-bold text-dark tabular-nums">{{ selectedItemForAmortizacion.valor_nominal | currency:'USD':'symbol':'1.2-2' }}</span>
+            <span class="badge bg-success-subtle text-success border border-success-subtle ms-1.5" style="font-size: 11px;">
+              {{ selectedItemForAmortizacion.tasa_interes | number:'1.2-2' }}%
+            </span>
           </div>
-          <div class="col-6 col-md-3">
-            <div class="text-muted small">Capital Invertido / Int. Previo</div>
-            <div class="fw-bold text-success font-monospace">{{ selectedItemForAmortizacion.capital_invertido | currency:'USD':'symbol':'1.2-2' }}</div>
-            <div class="small text-muted">Int. Acum. Previo: {{ selectedItemForAmortizacion.interes_devengado | currency:'USD':'symbol':'1.2-2' }}</div>
+          <div>
+            <span class="text-muted d-block" style="font-size: 11px;">Capital Invertido</span>
+            <span class="fw-bold text-success tabular-nums">{{ selectedItemForAmortizacion.capital_invertido | currency:'USD':'symbol':'1.2-2' }}</span>
+            <span class="text-muted ms-1.5 small tabular-nums" *ngIf="(selectedItemForAmortizacion.interes_devengado || 0) > 0">
+              (Int. Prev.: {{ selectedItemForAmortizacion.interes_devengado | currency:'USD':'symbol':'1.2-2' }})
+            </span>
           </div>
-          <div class="col-12 col-md-3">
-            <div class="text-muted small">Fechas Recuperación Capital</div>
-            <div class="fw-semibold text-info font-monospace small">{{ selectedItemForAmortizacion.fechas_recuperacion || selectedItemForAmortizacion.fecha_vencimiento }}</div>
-            <div class="small text-muted">Compra: {{ selectedItemForAmortizacion.fecha_compra }}</div>
+          <div>
+            <span class="text-muted d-block" style="font-size: 11px;">Fecha de Compra</span>
+            <span class="fw-semibold text-dark tabular-nums">
+              <i class="bi bi-calendar3 text-secondary me-1"></i>{{ selectedItemForAmortizacion.fecha_compra }}
+            </span>
+          </div>
+          <div>
+            <span class="text-muted d-block" style="font-size: 11px;">Recuperación de Capital</span>
+            <span class="fw-semibold text-dark tabular-nums small">
+              <i class="bi bi-calendar-check text-success me-1"></i>{{ selectedItemForAmortizacion.fechas_recuperacion || selectedItemForAmortizacion.fecha_vencimiento }}
+            </span>
           </div>
         </div>
       </div>
 
-      <!-- Tarjetas de Totales de la Tabla -->
-      <div class="row g-2 mb-3">
-        <div class="col-6 col-md-3">
-          <div class="border rounded p-2 text-center bg-white">
-            <div class="text-muted small">Cuotas Vigentes</div>
-            <div class="fs-5 fw-bold text-dark">{{ preview.cuotas.length }}</div>
-            <div class="small text-muted">{{ preview.fecha_inicio }} al {{ preview.fecha_fin }}</div>
+      <!-- 2. Fila Única de 4 KPIs Compactos -->
+      <div class="amort-kpi-grid">
+        <div class="amort-kpi-card">
+          <span class="text-uppercase text-muted fw-bold" style="font-size: 10px; letter-spacing: 0.4px;">Cuotas Vigentes</span>
+          <div class="d-flex align-items-baseline justify-content-between mt-0.5">
+            <span class="fs-5 fw-bold text-dark tabular-nums">{{ preview.cuotas.length }}</span>
+            <span class="text-muted tabular-nums" style="font-size: 11px;">{{ preview.fecha_inicio }} al {{ preview.fecha_fin }}</span>
           </div>
         </div>
-        <div class="col-6 col-md-3">
-          <div class="border rounded p-2 text-center bg-white">
-            <div class="text-muted small">Total Capital + Int. Previo</div>
-            <div class="fs-5 fw-bold text-primary font-monospace">{{ preview.total_capital | currency:'USD':'symbol':'1.2-2' }}</div>
+
+        <div class="amort-kpi-card">
+          <span class="text-uppercase text-muted fw-bold" style="font-size: 10px; letter-spacing: 0.4px;">Capital a Recuperar</span>
+          <div class="d-flex align-items-baseline justify-content-between mt-0.5">
+            <span class="fs-5 fw-bold text-dark tabular-nums">{{ preview.total_capital | currency:'USD':'symbol':'1.2-2' }}</span>
+            <span class="text-muted" style="font-size: 11px;" *ngIf="(selectedItemForAmortizacion.interes_devengado || 0) > 0">+ Int. Previo</span>
           </div>
         </div>
-        <div class="col-6 col-md-3">
-          <div class="border rounded p-2 text-center bg-white">
-            <div class="text-muted small">Total Intereses Parciales</div>
-            <div class="fs-5 fw-bold text-success font-monospace">{{ preview.total_intereses | currency:'USD':'symbol':'1.2-2' }}</div>
-            <div *ngIf="preview.total_descuento > 0" class="small text-info">
-              +Premio/Desc.: {{ preview.total_descuento | currency:'USD':'symbol':'1.2-2' }}
-            </div>
+
+        <div class="amort-kpi-card">
+          <span class="text-uppercase text-muted fw-bold" style="font-size: 10px; letter-spacing: 0.4px;">Total Intereses Parciales</span>
+          <div class="d-flex align-items-baseline justify-content-between gap-1 mt-0.5 flex-wrap">
+            <span class="fs-5 fw-bold text-success tabular-nums">{{ preview.total_intereses | currency:'USD':'symbol':'1.2-2' }}</span>
+            <span *ngIf="preview.total_descuento > 0" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle tabular-nums" style="font-size: 10.5px;">
+              +Premio: {{ preview.total_descuento | currency:'USD':'symbol':'1.2-2' }}
+            </span>
           </div>
         </div>
-        <div class="col-6 col-md-3">
-          <div class="border rounded p-2 text-center bg-white">
-            <div class="text-muted small">Flujo Total Esperado</div>
-            <div class="fs-5 fw-bold text-dark font-monospace">{{ totalFlujoModal | currency:'USD':'symbol':'1.2-2' }}</div>
+
+        <div class="amort-kpi-card amort-kpi-highlight">
+          <span class="text-uppercase text-success fw-bold" style="font-size: 10px; letter-spacing: 0.4px;">Flujo Total Esperado</span>
+          <div class="d-flex align-items-baseline justify-content-between mt-0.5">
+            <span class="fs-5 fw-bold text-success tabular-nums">{{ totalFlujoModal | currency:'USD':'symbol':'1.2-2' }}</span>
+            <i class="bi bi-graph-up-arrow text-success"></i>
           </div>
         </div>
       </div>
 
-      <!-- Tabla detallada de Cuotas -->
-      <div class="table-responsive border rounded" style="max-height: 400px; overflow-y: auto;">
-        <table class="table table-sm table-hover align-middle mb-0">
-          <thead class="table-light sticky-top">
+      <!-- 3. Tabla detallada de Cuotas con Totales Fijos -->
+      <div class="amort-table-wrap">
+        <table class="table table-sm table-hover align-middle mb-0 amort-preview-table">
+          <thead class="sticky-top">
             <tr>
-              <th class="text-center"># Cupón</th>
+              <th class="text-center" style="width: 75px;"># Cupón</th>
               <th>Fecha Pago</th>
               <th class="text-end">Capital Restante</th>
               <th class="text-end">Capital Retorno</th>
@@ -516,56 +551,67 @@
           </thead>
           <tbody>
             <tr *ngFor="let c of preview.cuotas"
-                [class.table-info]="c.tiene_interes_acumulado_previo"
-                [class.table-success]="c.capital_retorno > 0 && !c.tiene_interes_acumulado_previo">
-              <td class="text-center fw-bold font-monospace">{{ c.numero_cuota }}</td>
-              <td class="font-monospace">{{ c.fecha_pago }}</td>
-              <td class="text-end font-monospace text-muted">{{ c.capital_restante | currency:'USD':'symbol':'1.2-2' }}</td>
-              <td class="text-end font-monospace" [class.fw-bold]="c.capital_retorno > 0">
+                [class.amort-row-previo]="c.tiene_interes_acumulado_previo"
+                [class.amort-row-capital]="c.capital_retorno > 0 && !c.tiene_interes_acumulado_previo">
+              <td class="text-center fw-bold text-secondary tabular-nums">{{ c.numero_cuota }}</td>
+              <td class="tabular-nums text-dark">{{ c.fecha_pago }}</td>
+              <td class="text-end tabular-nums text-muted">{{ c.capital_restante | currency:'USD':'symbol':'1.2-2' }}</td>
+              <td class="text-end tabular-nums" [class.fw-bold]="c.capital_retorno > 0" [class.text-success]="c.capital_retorno > 0" [class.text-muted]="c.capital_retorno === 0">
                 {{ c.capital_retorno | currency:'USD':'symbol':'1.2-2' }}
               </td>
-              <td class="text-end font-monospace">{{ c.interes_parcial | currency:'USD':'symbol':'1.2-2' }}</td>
-              <td class="text-end font-monospace">{{ c.premio | currency:'USD':'symbol':'1.2-2' }}</td>
-              <td class="text-end font-monospace fw-bold text-dark">{{ c.interes_total | currency:'USD':'symbol':'1.2-2' }}</td>
+              <td class="text-end tabular-nums text-dark">{{ c.interes_parcial | currency:'USD':'symbol':'1.2-2' }}</td>
+              <td class="text-end tabular-nums" [class.text-success]="c.premio > 0" [class.fw-semibold]="c.premio > 0" [class.text-muted]="!c.premio">
+                {{ c.premio | currency:'USD':'symbol':'1.2-2' }}
+              </td>
+              <td class="text-end tabular-nums fw-bold text-dark">{{ c.interes_total | currency:'USD':'symbol':'1.2-2' }}</td>
               <td class="text-center">
-                <span *ngIf="c.tiene_interes_acumulado_previo" class="badge bg-info text-dark">
-                  1ra Cuota (Recup. Int. Previo ${{ c.interes_acumulado_previo_aplicado | number:'1.2-2' }})
+                <span *ngIf="c.tiene_interes_acumulado_previo" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                  1ra Cuota (Int. Prev. {{ c.interes_acumulado_previo_aplicado | currency:'USD':'symbol':'1.2-2' }})
                 </span>
-                <span *ngIf="c.capital_retorno > 0 && !c.tiene_interes_acumulado_previo" class="badge bg-success text-white">
-                  Pago Capital
+                <span *ngIf="c.capital_retorno > 0 && !c.tiene_interes_acumulado_previo" class="badge bg-success-subtle text-success border border-success-subtle">
+                  <i class="bi bi-cash-coin me-1"></i>Pago Capital
                 </span>
-                <span *ngIf="c.capital_retorno === 0 && !c.tiene_interes_acumulado_previo" class="text-muted small">
+                <span *ngIf="c.capital_retorno === 0 && !c.tiene_interes_acumulado_previo" class="badge bg-light text-secondary border fw-normal">
                   Cupón Interés
                 </span>
               </td>
             </tr>
           </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="3" class="text-end fw-bold text-secondary text-uppercase small">Totales Tabla:</td>
+              <td class="text-end fw-bold text-dark tabular-nums">{{ totalCapitalRetornoModal | currency:'USD':'symbol':'1.2-2' }}</td>
+              <td class="text-end fw-bold text-dark tabular-nums">{{ totalInteresParcialModal | currency:'USD':'symbol':'1.2-2' }}</td>
+              <td class="text-end fw-bold text-dark tabular-nums">{{ totalPremioModal | currency:'USD':'symbol':'1.2-2' }}</td>
+              <td class="text-end fw-bold text-success tabular-nums">{{ totalCuotaModal | currency:'USD':'symbol':'1.2-2' }}</td>
+              <td></td>
+            </tr>
+          </tfoot>
         </table>
       </div>
     </div>
 
     <ng-template pTemplate="footer">
-      <div class="d-flex justify-content-between align-items-center w-100 flex-wrap gap-2">
-        <div class="text-muted small">
-          <i class="bi bi-shield-check me-1"></i>
-          Si detectas algún descuadre, puedes omitir la tabla y generarla manualmente en el módulo de Amortización luego de ajustar el instrumento o inversión.
+      <div class="d-flex justify-content-between align-items-center w-100 flex-wrap gap-2 pt-1">
+        <div class="d-flex align-items-center gap-1.5 text-muted small" style="max-width: 560px; text-align: left;">
+          <i class="bi bi-info-circle text-success"></i>
+          <span>Si detectas algún descuadre, puedes omitir la tabla y generarla manualmente luego en el módulo de Amortización.</span>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex align-items-center gap-2 ms-auto">
           <button
-            pButton
             type="button"
-            label="Omitir Tabla (Generar manualmente luego)"
-            icon="bi bi-x-circle"
-            class="p-button-outlined p-button-warning p-button-sm"
+            class="btn btn-outline-secondary btn-sm px-3 d-flex align-items-center gap-1.5"
+            title="No generar esta tabla ahora; podrás crearla manualmente después en el módulo de Amortización"
             (click)="omitirAmortizacionModal()">
+            <i class="bi bi-x-circle"></i>
+            <span>Omitir Tabla</span>
           </button>
           <button
-            pButton
             type="button"
-            label="Aceptar Tabla de Amortización"
-            icon="bi bi-check2-circle"
-            class="p-button-success p-button-sm"
+            class="btn btn-sipro-emerald btn-sm px-3 d-flex align-items-center gap-1.5"
             (click)="aceptarAmortizacionModal()">
+            <i class="bi bi-check2-circle"></i>
+            <span>Aceptar Tabla de Amortización</span>
           </button>
         </div>
       </div>
