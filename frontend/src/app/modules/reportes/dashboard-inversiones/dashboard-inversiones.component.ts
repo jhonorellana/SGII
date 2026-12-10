@@ -6,6 +6,7 @@ import { DropdownModule } from 'primeng/dropdown';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { CalendarModule } from 'primeng/calendar';
 import { ChartModule } from 'primeng/chart';
+import { DialogModule } from 'primeng/dialog';
 import { InversionService, Inversion } from '../../../core/inversion.service';
 import { PatrimonioService } from '../../../core/patrimonio.service';
 import { AccionPosicionService } from '../../../core/accion-posicion.service';
@@ -21,7 +22,8 @@ import { forkJoin } from 'rxjs';
     DropdownModule,
     MultiSelectModule,
     CalendarModule,
-    ChartModule
+    ChartModule,
+    DialogModule
   ],
   templateUrl: './dashboard-inversiones.component.html',
   styleUrls: ['./dashboard-inversiones.component.css']
@@ -79,6 +81,14 @@ export class DashboardInversionesComponent implements OnInit {
   rendimientoOtrasChartData: any;
   tasaBonosChartData: any;
   tasaOtrasChartData: any;
+
+  // Modal de detalle al hacer clic en una barra (drill-down)
+  displayDetalleBarraDialog = false;
+  detalleBarraTitulo = '';
+  detalleBarraSubtitulo = '';
+  detalleBarraInversiones: Inversion[] = [];
+  detalleBarraTotalNominal = 0;
+  detalleBarraTotalCapital = 0;
 
   // Chart configurations
   donutChartOptions: any;
@@ -541,10 +551,15 @@ export class DashboardInversionesComponent implements OnInit {
 
   private generateEmisoresChart(): void {
     const counts = new Map<string, number>();
+    const itemsByEmisor = new Map<string, Inversion[]>();
     this.filteredInversiones.forEach(inv => {
       const emisor = inv.instrumento?.emisor?.nombre || 'DESCONOCIDO';
       const amt = Number(inv.capital_invertido || 0);
       counts.set(emisor, (counts.get(emisor) || 0) + amt);
+      if (!itemsByEmisor.has(emisor)) {
+        itemsByEmisor.set(emisor, []);
+      }
+      itemsByEmisor.get(emisor)!.push(inv);
     });
 
     // Sumar bonosProximoValTemp a ESTADO ECUATORIANO para reflejar la totalidad del capital bonos
@@ -557,7 +572,8 @@ export class DashboardInversionesComponent implements OnInit {
 
     const rawList = Array.from(counts.entries()).map(([label, val]) => ({
       label,
-      valor: val
+      valor: val,
+      items: itemsByEmisor.get(label) || []
     })).sort((a, b) => b.valor - a.valor);
 
     const total = rawList.reduce((sum, item) => sum + item.valor, 0);
@@ -569,7 +585,8 @@ export class DashboardInversionesComponent implements OnInit {
         label: item.label,
         valor: item.valor,
         porcentaje: total > 0 ? ((item.valor / total) * 100).toFixed(1) + '%' : '0%',
-        color: this.colorsList[idx % this.colorsList.length]
+        color: this.colorsList[idx % this.colorsList.length],
+        items: item.items
       };
     });
 
@@ -579,10 +596,13 @@ export class DashboardInversionesComponent implements OnInit {
     
     if (rawList.length > topCount + 1) {
       chartList = rawList.slice(0, topCount);
-      const restSum = rawList.slice(topCount).reduce((sum, item) => sum + item.valor, 0);
+      const restSlice = rawList.slice(topCount);
+      const restSum = restSlice.reduce((sum, item) => sum + item.valor, 0);
+      const restItems = restSlice.reduce((acc: Inversion[], item) => acc.concat(item.items), []);
       chartList.push({
         label: 'Otros Emisores',
-        valor: restSum
+        valor: restSum,
+        items: restItems
       });
     } else {
       chartList = [...rawList];
@@ -590,13 +610,15 @@ export class DashboardInversionesComponent implements OnInit {
 
     const labels = chartList.map(item => item.label);
     const data = chartList.map(item => item.valor);
+    const groupedItems = chartList.map(item => item.items);
 
     this.emisoresChartData = {
       labels: labels,
       datasets: [{
         data: data,
         backgroundColor: this.colorsList.slice(0, labels.length),
-        borderWidth: 1
+        borderWidth: 1,
+        _items: groupedItems
       }]
     };
 
@@ -605,17 +627,23 @@ export class DashboardInversionesComponent implements OnInit {
         color: this.colorsList[idx % this.colorsList.length],
         label: item.label,
         valor: item.valor,
-        porcentaje: total > 0 ? ((item.valor / total) * 100).toFixed(1) + '%' : '0%'
+        porcentaje: total > 0 ? ((item.valor / total) * 100).toFixed(1) + '%' : '0%',
+        items: item.items
       };
     });
   }
 
   private generatePropietariosChart(): void {
     const counts = new Map<string, number>();
+    const itemsByOwner = new Map<string, Inversion[]>();
     this.filteredInversiones.forEach(inv => {
       const owner = inv.propietario ? `${inv.propietario.nombres || ''} ${inv.propietario.apellidos || ''}`.trim() : `Propietario ${inv.id_propietario}`;
       const amt = Number(inv.capital_invertido || 0);
       counts.set(owner, (counts.get(owner) || 0) + amt);
+      if (!itemsByOwner.has(owner)) {
+        itemsByOwner.set(owner, []);
+      }
+      itemsByOwner.get(owner)!.push(inv);
     });
 
     if (this.bonosProximoValTemp && this.bonosProximoValTemp > 0 && this.isJhonSelected()) {
@@ -627,11 +655,13 @@ export class DashboardInversionesComponent implements OnInit {
 
     const rawList = Array.from(counts.entries()).map(([label, val]) => ({
       label,
-      valor: val
+      valor: val,
+      items: itemsByOwner.get(label) || []
     })).sort((a, b) => b.valor - a.valor);
 
     const labels = rawList.map(item => item.label);
     const data = rawList.map(item => item.valor);
+    const groupedItems = rawList.map(item => item.items);
 
     const total = data.reduce((a, b) => a + b, 0);
     this.totalInvertidoPropietarios = total;
@@ -641,29 +671,35 @@ export class DashboardInversionesComponent implements OnInit {
       datasets: [{
         data: data,
         backgroundColor: this.colorsList.slice(2, 2 + labels.length),
-        borderWidth: 1
+        borderWidth: 1,
+        _items: groupedItems
       }]
     };
 
-    this.propietariosLegend = labels.map((label, idx) => {
-      const val = data[idx];
+    this.propietariosLegend = rawList.map((item, idx) => {
       return {
         color: this.colorsList[(2 + idx) % this.colorsList.length],
-        label: label,
-        valor: val,
-        porcentaje: total > 0 ? ((val / total) * 100).toFixed(1) + '%' : '0%'
+        label: item.label,
+        valor: item.valor,
+        porcentaje: total > 0 ? ((item.valor / total) * 100).toFixed(1) + '%' : '0%',
+        items: item.items
       };
     });
   }
 
   private generatePropietariosTiposChart(): void {
     const counts = new Map<string, number>();
+    const itemsByKey = new Map<string, Inversion[]>();
     this.filteredInversiones.forEach(inv => {
       const type = inv.instrumento?.tipoInversion?.nombre || 'OTRO';
       const owner = inv.propietario ? `${inv.propietario.nombres || ''} ${inv.propietario.apellidos || ''}`.trim() : `Propietario ${inv.id_propietario}`;
       const label = `${type} - ${owner}`;
       const amt = Number(inv.capital_invertido || 0);
       counts.set(label, (counts.get(label) || 0) + amt);
+      if (!itemsByKey.has(label)) {
+        itemsByKey.set(label, []);
+      }
+      itemsByKey.get(label)!.push(inv);
     });
 
     if (this.bonosProximoValTemp && this.bonosProximoValTemp > 0 && this.isJhonSelected()) {
@@ -675,7 +711,8 @@ export class DashboardInversionesComponent implements OnInit {
 
     const rawList = Array.from(counts.entries()).map(([label, val]) => ({
       label,
-      valor: val
+      valor: val,
+      items: itemsByKey.get(label) || []
     })).sort((a, b) => b.valor - a.valor);
 
     const total = rawList.reduce((sum, item) => sum + item.valor, 0);
@@ -688,7 +725,8 @@ export class DashboardInversionesComponent implements OnInit {
         label: item.label,
         valor: item.valor,
         porcentaje: total > 0 ? ((item.valor / total) * 100).toFixed(1) + '%' : '0%',
-        color: this.colorsList[idx % this.colorsList.length]
+        color: this.colorsList[idx % this.colorsList.length],
+        items: item.items
       };
     });
 
@@ -698,10 +736,13 @@ export class DashboardInversionesComponent implements OnInit {
     
     if (rawList.length > topCount + 1) {
       chartList = rawList.slice(0, topCount);
-      const restSum = rawList.slice(topCount).reduce((sum, item) => sum + item.valor, 0);
+      const restSlice = rawList.slice(topCount);
+      const restSum = restSlice.reduce((sum, item) => sum + item.valor, 0);
+      const restItems = restSlice.reduce((acc: Inversion[], item) => acc.concat(item.items), []);
       chartList.push({
         label: 'Otros Tipos',
-        valor: restSum
+        valor: restSum,
+        items: restItems
       });
     } else {
       chartList = [...rawList];
@@ -709,13 +750,15 @@ export class DashboardInversionesComponent implements OnInit {
 
     const labels = chartList.map(item => item.label);
     const data = chartList.map(item => item.valor);
+    const groupedItems = chartList.map(item => item.items);
 
     this.propietariosTiposChartData = {
       labels: labels,
       datasets: [{
         data: data,
         backgroundColor: this.colorsList.slice(0, labels.length),
-        borderWidth: 1
+        borderWidth: 1,
+        _items: groupedItems
       }]
     };
 
@@ -724,7 +767,8 @@ export class DashboardInversionesComponent implements OnInit {
         color: this.colorsList[idx % this.colorsList.length],
         label: item.label,
         valor: item.valor,
-        porcentaje: total > 0 ? ((item.valor / total) * 100).toFixed(1) + '%' : '0%'
+        porcentaje: total > 0 ? ((item.valor / total) * 100).toFixed(1) + '%' : '0%',
+        items: item.items
       };
     });
   }
@@ -742,10 +786,15 @@ export class DashboardInversionesComponent implements OnInit {
     }
 
     const counts = new Map<string, number>();
+    const itemsByOwner = new Map<string, Inversion[]>();
     bonosInversiones.forEach(inv => {
       const owner = inv.propietario ? `${inv.propietario.nombres || ''} ${inv.propietario.apellidos || ''}`.trim() : `Propietario ${inv.id_propietario}`;
       const amt = Number(inv.capital_invertido || 0);
       counts.set(owner, (counts.get(owner) || 0) + amt);
+      if (!itemsByOwner.has(owner)) {
+        itemsByOwner.set(owner, []);
+      }
+      itemsByOwner.get(owner)!.push(inv);
     });
 
     if (this.bonosProximoValTemp && this.bonosProximoValTemp > 0 && jhonIncluded) {
@@ -755,11 +804,13 @@ export class DashboardInversionesComponent implements OnInit {
 
     const rawList = Array.from(counts.entries()).map(([label, val]) => ({
       label,
-      valor: val
+      valor: val,
+      items: itemsByOwner.get(label) || []
     })).sort((a, b) => b.valor - a.valor);
 
     const labels = rawList.map(item => item.label);
     const data = rawList.map(item => item.valor);
+    const groupedItems = rawList.map(item => item.items);
 
     const total = data.reduce((a, b) => a + b, 0);
     this.totalInvertidoPropietariosBonos = total;
@@ -769,17 +820,18 @@ export class DashboardInversionesComponent implements OnInit {
       datasets: [{
         data: data,
         backgroundColor: this.colorsList.slice(4, 4 + labels.length),
-        borderWidth: 1
+        borderWidth: 1,
+        _items: groupedItems
       }]
     };
 
-    this.propietariosBonosLegend = labels.map((label, idx) => {
-      const val = data[idx];
+    this.propietariosBonosLegend = rawList.map((item, idx) => {
       return {
         color: this.colorsList[(4 + idx) % this.colorsList.length],
-        label: label,
-        valor: val,
-        porcentaje: total > 0 ? ((val / total) * 100).toFixed(1) + '%' : '0%'
+        label: item.label,
+        valor: item.valor,
+        porcentaje: total > 0 ? ((item.valor / total) * 100).toFixed(1) + '%' : '0%',
+        items: item.items
       };
     });
   }
@@ -796,19 +848,26 @@ export class DashboardInversionesComponent implements OnInit {
     }
 
     const counts = new Map<string, number>();
+    const itemsByOwner = new Map<string, Inversion[]>();
     otrasInversiones.forEach(inv => {
       const owner = inv.propietario ? `${inv.propietario.nombres || ''} ${inv.propietario.apellidos || ''}`.trim() : `Propietario ${inv.id_propietario}`;
       const amt = Number(inv.capital_invertido || 0);
       counts.set(owner, (counts.get(owner) || 0) + amt);
+      if (!itemsByOwner.has(owner)) {
+        itemsByOwner.set(owner, []);
+      }
+      itemsByOwner.get(owner)!.push(inv);
     });
 
     const rawList = Array.from(counts.entries()).map(([label, val]) => ({
       label,
-      valor: val
+      valor: val,
+      items: itemsByOwner.get(label) || []
     })).sort((a, b) => b.valor - a.valor);
 
     const labels = rawList.map(item => item.label);
     const data = rawList.map(item => item.valor);
+    const groupedItems = rawList.map(item => item.items);
 
     const total = data.reduce((a, b) => a + b, 0);
     this.totalInvertidoPropietariosOtras = total;
@@ -818,24 +877,27 @@ export class DashboardInversionesComponent implements OnInit {
       datasets: [{
         data: data,
         backgroundColor: this.colorsList.slice(6, 6 + labels.length),
-        borderWidth: 1
+        borderWidth: 1,
+        _items: groupedItems
       }]
     };
 
-    this.propietariosOtrasLegend = labels.map((label, idx) => {
-      const val = data[idx];
+    this.propietariosOtrasLegend = rawList.map((item, idx) => {
       return {
         color: this.colorsList[(6 + idx) % this.colorsList.length],
-        label: label,
-        valor: val,
-        porcentaje: total > 0 ? ((val / total) * 100).toFixed(1) + '%' : '0%'
+        label: item.label,
+        valor: item.valor,
+        porcentaje: total > 0 ? ((item.valor / total) * 100).toFixed(1) + '%' : '0%',
+        items: item.items
       };
     });
   }
 
   private generateVencimientosChart(): void {
     const counts = new Map<string, number>();
+    const itemsByYear = new Map<string, Inversion[]>();
     const currentYear = new Date().getFullYear();
+    let totalAmount = 0;
     this.filteredInversiones.forEach(inv => {
       const vencimiento = inv.instrumento?.fecha_vencimiento;
       if (vencimiento) {
@@ -843,12 +905,19 @@ export class DashboardInversionesComponent implements OnInit {
         if (Number(year) >= currentYear) {
           const amt = Number(inv.capital_invertido || 0);
           counts.set(year, (counts.get(year) || 0) + amt);
+          totalAmount += amt;
+          if (!itemsByYear.has(year)) {
+            itemsByYear.set(year, []);
+          }
+          itemsByYear.get(year)!.push(inv);
         }
       }
     });
 
     const sortedYears = Array.from(counts.keys()).sort();
     const data = sortedYears.map(year => counts.get(year) || 0);
+    const groupedItems = sortedYears.map(year => itemsByYear.get(year) || []);
+    const itemCounts = groupedItems.map(arr => arr.length);
 
     this.vencimientosChartData = {
       labels: sortedYears,
@@ -857,7 +926,10 @@ export class DashboardInversionesComponent implements OnInit {
         data: data,
         backgroundColor: '#3b82f6',
         borderRadius: 6,
-        borderWidth: 0
+        borderWidth: 0,
+        _counts: itemCounts,
+        _total: totalAmount,
+        _items: groupedItems
       }]
     };
   }
@@ -894,6 +966,7 @@ export class DashboardInversionesComponent implements OnInit {
 
     const amounts = new Map<number, number>();
     const counts = new Map<number, number>();
+    const itemsByRate = new Map<number, Inversion[]>();
     let totalAmount = 0;
     let weightedSum = 0;
 
@@ -902,6 +975,10 @@ export class DashboardInversionesComponent implements OnInit {
       const amt = Number(inv.capital_invertido || 0);
       amounts.set(rate, (amounts.get(rate) || 0) + amt);
       counts.set(rate, (counts.get(rate) || 0) + 1);
+      if (!itemsByRate.has(rate)) {
+        itemsByRate.set(rate, []);
+      }
+      itemsByRate.get(rate)!.push(inv);
       totalAmount += amt;
       weightedSum += rate * amt;
     });
@@ -910,6 +987,7 @@ export class DashboardInversionesComponent implements OnInit {
     const labels = sortedRates.map(rate => this.formatRateLabel(rate));
     const data = sortedRates.map(rate => amounts.get(rate) || 0);
     const itemCounts = sortedRates.map(rate => counts.get(rate) || 0);
+    const groupedItems = sortedRates.map(rate => itemsByRate.get(rate) || []);
     const weightedAvg = totalAmount > 0 ? (weightedSum / totalAmount) : 0;
     const height = `${Math.max(250, sortedRates.length * 28 + 50)}px`;
 
@@ -923,7 +1001,8 @@ export class DashboardInversionesComponent implements OnInit {
           borderRadius: 4,
           borderWidth: 0,
           _counts: itemCounts,
-          _total: totalAmount
+          _total: totalAmount,
+          _items: groupedItems
         }]
       },
       weightedAvg,
@@ -1032,6 +1111,11 @@ export class DashboardInversionesComponent implements OnInit {
     // Options for the custom split instruments donut chart
     this.instrumentosChartOptions = {
       cutout: '70%',
+      onHover: (event: any, elements: any[]) => {
+        if (event?.native?.target) {
+          event.native.target.style.cursor = elements?.length ? 'pointer' : 'default';
+        }
+      },
       plugins: {
         legend: {
           display: false
@@ -1048,7 +1132,8 @@ export class DashboardInversionesComponent implements OnInit {
               const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0);
               const pct = total > 0 ? ((value / total) * 100).toFixed(1) + '%' : '0%';
               return ` ${context.label}: ${formattedVal} (${pct})`;
-            }
+            },
+            afterLabel: () => ' (Clic para ver inversiones)'
           }
         },
         datalabels: {
@@ -1062,6 +1147,11 @@ export class DashboardInversionesComponent implements OnInit {
     // Options for the custom split emisores donut chart
     this.emisoresChartOptions = {
       cutout: '70%',
+      onHover: (event: any, elements: any[]) => {
+        if (event?.native?.target) {
+          event.native.target.style.cursor = elements?.length ? 'pointer' : 'default';
+        }
+      },
       plugins: {
         legend: {
           display: false
@@ -1078,7 +1168,8 @@ export class DashboardInversionesComponent implements OnInit {
               const total = context.dataset.data.reduce((a: number, b: number) => a + b, 0);
               const pct = total > 0 ? ((value / total) * 100).toFixed(1) + '%' : '0%';
               return ` ${context.label}: ${formattedVal} (${pct})`;
-            }
+            },
+            afterLabel: () => ' (Clic para ver inversiones)'
           }
         },
         datalabels: {
@@ -1091,6 +1182,11 @@ export class DashboardInversionesComponent implements OnInit {
 
     // Options for vertical bar charts
     this.barChartOptions = {
+      onHover: (event: any, elements: any[]) => {
+        if (event?.native?.target) {
+          event.native.target.style.cursor = elements?.length ? 'pointer' : 'default';
+        }
+      },
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -1098,8 +1194,13 @@ export class DashboardInversionesComponent implements OnInit {
           padding: 10,
           callbacks: {
             label: (context: any) => {
-              return ` Monto: ${this.formatCurrency(context.raw)}`;
-            }
+              const amount = Number(context.raw || 0);
+              const ds = context.dataset || {};
+              const count = Array.isArray(ds._counts) ? ds._counts[context.dataIndex] : null;
+              const invText = count != null ? ` • ${count} ${count === 1 ? 'inversión' : 'inversiones'}` : '';
+              return ` Monto: ${this.formatCurrency(amount)}${invText}`;
+            },
+            afterLabel: () => ' (Clic para ver inversiones)'
           }
         },
         datalabels: {
@@ -1131,6 +1232,11 @@ export class DashboardInversionesComponent implements OnInit {
     // Options for horizontal bar charts (tasas de rendimiento y tasas de interés)
     this.horizontalBarChartOptions = {
       indexAxis: 'y',
+      onHover: (event: any, elements: any[]) => {
+        if (event?.native?.target) {
+          event.native.target.style.cursor = elements?.length ? 'pointer' : 'default';
+        }
+      },
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -1145,7 +1251,8 @@ export class DashboardInversionesComponent implements OnInit {
               const pct = total > 0 ? ((amount / total) * 100).toFixed(1) : '0.0';
               const invText = count != null ? ` • ${count} ${count === 1 ? 'inversión' : 'inversiones'}` : '';
               return ` Monto: ${this.formatCurrency(amount)} (${pct}%)${invText}`;
-            }
+            },
+            afterLabel: () => ' (Clic para ver inversiones)'
           }
         },
         datalabels: {
@@ -1192,6 +1299,165 @@ export class DashboardInversionesComponent implements OnInit {
   formatPercentage(value: number | null | undefined): string {
     if (value === null || value === undefined || isNaN(value)) return '0.00%';
     return value.toFixed(2) + '%';
+  }
+
+  onBarChartSelect(event: any, chartData: any, categoria: string, prefijoCriterio: string): void {
+    const idx = event?.element?.index;
+    const dsIdx = event?.element?.datasetIndex ?? 0;
+    if (idx === undefined || idx === null || !chartData?.datasets?.[dsIdx]) {
+      return;
+    }
+
+    const label = chartData.labels?.[idx] ?? '';
+    const items: Inversion[] = chartData.datasets[dsIdx]._items?.[idx] || [];
+    if (items.length === 0) {
+      return;
+    }
+
+    this.detalleBarraTitulo = `${categoria} — ${prefijoCriterio} ${label}`;
+    this.detalleBarraSubtitulo = `${items.length} ${items.length === 1 ? 'inversión cumple' : 'inversiones cumplen'} esta condición`;
+    this.detalleBarraInversiones = [...items].sort(
+      (a, b) => Number(b.capital_invertido || 0) - Number(a.capital_invertido || 0)
+    );
+    this.detalleBarraTotalNominal = this.detalleBarraInversiones.reduce(
+      (sum, inv) => sum + Number(inv.valor_nominal || 0), 0
+    );
+    this.detalleBarraTotalCapital = this.detalleBarraInversiones.reduce(
+      (sum, inv) => sum + Number(inv.capital_invertido || 0), 0
+    );
+    this.displayDetalleBarraDialog = true;
+    this.cdr.detectChanges();
+  }
+
+  onInstrumentoDonutSelect(event: any): void {
+    const idx = event?.element?.index;
+    if (idx === undefined || idx === null || !this.instrumentosChartData?.labels?.[idx]) {
+      return;
+    }
+    const label = this.instrumentosChartData.labels[idx];
+    this.abrirDetallePorTipoInstrumento(label);
+  }
+
+  onEmisorDonutSelect(event: any): void {
+    const idx = event?.element?.index;
+    const dsIdx = event?.element?.datasetIndex ?? 0;
+    if (idx === undefined || idx === null || !this.emisoresChartData?.labels?.[idx]) {
+      return;
+    }
+    const label = this.emisoresChartData.labels[idx];
+    const items: Inversion[] = this.emisoresChartData?.datasets?.[dsIdx]?._items?.[idx] || [];
+    this.abrirDetallePorEmisor(label, items);
+  }
+
+  onDonutChartSelect(event: any, chartData: any, categoria: string): void {
+    const idx = event?.element?.index;
+    const dsIdx = event?.element?.datasetIndex ?? 0;
+    if (idx === undefined || idx === null || !chartData?.labels?.[idx]) {
+      return;
+    }
+    const label = chartData.labels[idx];
+    const items: Inversion[] = chartData?.datasets?.[dsIdx]?._items?.[idx] || [];
+    this.abrirDetallePorGrupo(categoria, label, items);
+  }
+
+  abrirDetallePorGrupo(categoria: string, etiqueta: string, items: Inversion[]): void {
+    const list = items || [];
+    this.detalleBarraTitulo = `${categoria} — ${etiqueta}`;
+    this.detalleBarraSubtitulo = `${list.length} ${list.length === 1 ? 'inversión asociada' : 'inversiones asociadas'}`;
+    this.detalleBarraInversiones = [...list].sort(
+      (a, b) => Number(b.capital_invertido || 0) - Number(a.capital_invertido || 0)
+    );
+    this.detalleBarraTotalNominal = this.detalleBarraInversiones.reduce(
+      (sum, inv) => sum + Number(inv.valor_nominal || 0), 0
+    );
+    this.detalleBarraTotalCapital = this.detalleBarraInversiones.reduce(
+      (sum, inv) => sum + Number(inv.capital_invertido || 0), 0
+    );
+    this.displayDetalleBarraDialog = true;
+    this.cdr.detectChanges();
+  }
+
+  abrirDetallePorEmisor(emisorLabel: string, itemsPreagrupados?: Inversion[]): void {
+    if (!emisorLabel) return;
+    const items = itemsPreagrupados && itemsPreagrupados.length > 0
+      ? itemsPreagrupados
+      : this.filteredInversiones.filter(inv => (inv.instrumento?.emisor?.nombre || 'DESCONOCIDO') === emisorLabel);
+
+    this.detalleBarraTitulo = `Capital Invertido por Empresa — ${emisorLabel}`;
+    this.detalleBarraSubtitulo = `${items.length} ${items.length === 1 ? 'inversión asociada' : 'inversiones asociadas'}`;
+    this.detalleBarraInversiones = [...items].sort(
+      (a, b) => Number(b.capital_invertido || 0) - Number(a.capital_invertido || 0)
+    );
+    this.detalleBarraTotalNominal = this.detalleBarraInversiones.reduce(
+      (sum, inv) => sum + Number(inv.valor_nominal || 0), 0
+    );
+    this.detalleBarraTotalCapital = this.detalleBarraInversiones.reduce(
+      (sum, inv) => sum + Number(inv.capital_invertido || 0), 0
+    );
+    this.displayDetalleBarraDialog = true;
+    this.cdr.detectChanges();
+  }
+
+  abrirDetallePorTipoInstrumento(categoriaLabel: string): void {
+    if (!categoriaLabel) return;
+    const norm = categoriaLabel.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+    let items: Inversion[] = [];
+    if (norm.includes('bono')) {
+      items = this.filteredInversiones.filter(inv => this.isBonoInversion(inv));
+    } else if (norm.includes('papel')) {
+      items = this.filteredInversiones.filter(inv => this.getTipoInversionId(inv) === 3);
+    } else if (norm.includes('obligacion')) {
+      items = this.filteredInversiones.filter(inv => this.getTipoInversionId(inv) === 5);
+    } else if (norm.includes('sin inter')) {
+      items = this.filteredInversiones.filter(inv => this.getTipoInversionId(inv) === 203);
+    } else if (norm.includes('pago inter')) {
+      items = this.filteredInversiones.filter(inv => this.getTipoInversionId(inv) === 73);
+    } else if (norm.includes('titulariz')) {
+      items = this.filteredInversiones.filter(inv => this.getTipoInversionId(inv) === 75);
+    } else if (norm.includes('nota') && norm.includes('cr')) {
+      items = this.filteredInversiones.filter(inv => this.getTipoInversionId(inv) === 91);
+    } else {
+      items = this.filteredInversiones.filter(inv =>
+        (inv.instrumento?.tipoInversion?.nombre || '').toLowerCase().includes(norm)
+      );
+    }
+
+    this.detalleBarraTitulo = `Composición de Instrumentos — ${categoriaLabel}`;
+    this.detalleBarraSubtitulo = `${items.length} ${items.length === 1 ? 'inversión asociada' : 'inversiones asociadas'}`;
+    this.detalleBarraInversiones = [...items].sort(
+      (a, b) => Number(b.capital_invertido || 0) - Number(a.capital_invertido || 0)
+    );
+    this.detalleBarraTotalNominal = this.detalleBarraInversiones.reduce(
+      (sum, inv) => sum + Number(inv.valor_nominal || 0), 0
+    );
+    this.detalleBarraTotalCapital = this.detalleBarraInversiones.reduce(
+      (sum, inv) => sum + Number(inv.capital_invertido || 0), 0
+    );
+    this.displayDetalleBarraDialog = true;
+    this.cdr.detectChanges();
+  }
+
+  getPropietarioNombre(inv: Inversion): string {
+    if (!inv.propietario) return '-';
+    return `${inv.propietario.nombres || ''} ${inv.propietario.apellidos || ''}`.trim() || '-';
+  }
+
+  getTasaDisplay(inv: Inversion): string {
+    if (this.getTipoInversionId(inv) === 203) return '-';
+    const val = Number(inv.tasa_interes ?? inv.instrumento?.tasa_referencial ?? 0);
+    return val > 0 ? this.formatRateLabel(this.normalizeRate(val)) : '-';
+  }
+
+  getRendimientoDisplay(inv: Inversion): string {
+    if (this.getTipoInversionId(inv) === 203) return '-';
+    const val = Number(inv.rendimiento_nominal || inv.tasa_interes || 0);
+    return val > 0 ? this.formatRateLabel(this.normalizeRate(val)) : '-';
+  }
+
+  formatDateShort(dateStr: string | null | undefined): string {
+    if (!dateStr) return '-';
+    return String(dateStr).substring(0, 10);
   }
 
   get filteredEmisoresRanking(): any[] {

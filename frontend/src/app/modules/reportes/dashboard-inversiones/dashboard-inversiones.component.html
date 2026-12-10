@@ -115,12 +115,13 @@
         <div class="chart-card">
           <div class="chart-title">
             <span>Composición de Instrumentos</span>
-            <span class="chart-legend-compact">Por tipo</span>
+            <span class="chart-legend-compact">Por tipo &bull; Clic para ver detalle</span>
           </div>
           <div class="chart-content-split" *ngIf="hasData">
             <!-- Gráfico a la izquierda -->
             <div class="chart-wrapper">
-              <p-chart type="doughnut" [data]="instrumentosChartData" [options]="instrumentosChartOptions" [style]="{width: '100%', height: '100%'}"></p-chart>
+              <p-chart type="doughnut" [data]="instrumentosChartData" [options]="instrumentosChartOptions" [style]="{width: '100%', height: '100%'}"
+                       (onDataSelect)="onInstrumentoDonutSelect($event)"></p-chart>
               <!-- Texto central del donut -->
               <div class="chart-center-text">
                 <small class="text-muted d-block text-uppercase">Total Invertido</small>
@@ -130,13 +131,16 @@
             <!-- Leyenda a la derecha -->
             <div class="chart-legend-panel">
               <div class="leyenda-container">
-                <div *ngFor="let item of instrumentosLegend" class="leyenda-item">
+                <div *ngFor="let item of instrumentosLegend" class="leyenda-item leyenda-clickable"
+                     (click)="abrirDetallePorTipoInstrumento(item.label)"
+                     title="Clic para ver inversiones de {{ item.label }}">
                   <div class="leyenda-color" [style.backgroundColor]="item.color"></div>
                   <div class="leyenda-info">
                     <span class="leyenda-label" [title]="item.label">{{ item.label }}</span>
                     <div class="leyenda-stats">
                       <span class="leyenda-valor">{{ formatCurrency(item.valor) }}</span>
                       <span class="leyenda-porcentaje">{{ item.porcentaje }}</span>
+                      <i class="pi pi-angle-right leyenda-chevron"></i>
                     </div>
                   </div>
                 </div>
@@ -154,7 +158,7 @@
           <div class="chart-title d-flex justify-content-between align-items-center">
             <div class="d-flex align-items-center" style="border: none; padding-left: 0;">
               <span>Capital Invertido por Empresa</span>
-              <span class="chart-legend-compact ms-2">Por Emisor</span>
+              <span class="chart-legend-compact ms-2">Por Emisor &bull; Clic para ver detalle</span>
             </div>
             <!-- Toggle de vista -->
             <div class="view-toggle-buttons">
@@ -180,7 +184,8 @@
             <div class="chart-content-split" *ngIf="hasData">
               <!-- Gráfico a la izquierda -->
               <div class="chart-wrapper">
-                <p-chart type="doughnut" [data]="emisoresChartData" [options]="emisoresChartOptions" [style]="{width: '100%', height: '100%'}"></p-chart>
+                <p-chart type="doughnut" [data]="emisoresChartData" [options]="emisoresChartOptions" [style]="{width: '100%', height: '100%'}"
+                         (onDataSelect)="onEmisorDonutSelect($event)"></p-chart>
                 <!-- Texto central del donut -->
                 <div class="chart-center-text">
                   <small class="text-muted d-block text-uppercase">Total Invertido</small>
@@ -190,13 +195,16 @@
               <!-- Leyenda a la derecha -->
               <div class="chart-legend-panel">
                 <div class="leyenda-container">
-                  <div *ngFor="let item of emisoresLegend" class="leyenda-item">
+                  <div *ngFor="let item of emisoresLegend" class="leyenda-item leyenda-clickable"
+                       (click)="abrirDetallePorEmisor(item.label, item.items)"
+                       title="Clic para ver inversiones de {{ item.label }}">
                     <div class="leyenda-color" [style.backgroundColor]="item.color"></div>
                     <div class="leyenda-info">
                       <span class="leyenda-label" [title]="item.label">{{ item.label }}</span>
                       <div class="leyenda-stats">
                         <span class="leyenda-valor">{{ formatCurrency(item.valor) }}</span>
                         <span class="leyenda-porcentaje">{{ item.porcentaje }}</span>
+                        <i class="pi pi-angle-right leyenda-chevron"></i>
                       </div>
                     </div>
                   </div>
@@ -229,7 +237,9 @@
                 </div>
                 
                 <div class="ranking-body">
-                  <div *ngFor="let item of filteredEmisoresRanking" class="ranking-row">
+                  <div *ngFor="let item of filteredEmisoresRanking" class="ranking-row" style="cursor: pointer;"
+                       (click)="abrirDetallePorEmisor(item.label, item.items)"
+                       title="Clic para ver inversiones de {{ item.label }}">
                     <span class="col-pos">{{ item.pos }}</span>
                     <div class="col-company-info">
                       <span class="company-name" [title]="item.label">{{ item.label }}</span>
@@ -258,12 +268,13 @@
         <div class="chart-card">
           <div class="chart-title">
             <span>Capital Consolidado por Propietario</span>
-            <span class="chart-legend-compact">Total consolidado</span>
+            <span class="chart-legend-compact">Total consolidado &bull; Clic para ver detalle</span>
           </div>
           <div class="chart-content-split" *ngIf="hasData">
             <!-- Gráfico a la izquierda -->
             <div class="chart-wrapper">
-              <p-chart type="doughnut" [data]="propietariosChartData" [options]="instrumentosChartOptions" [style]="{width: '100%', height: '100%'}"></p-chart>
+              <p-chart type="doughnut" [data]="propietariosChartData" [options]="instrumentosChartOptions" [style]="{width: '100%', height: '100%'}"
+                       (onDataSelect)="onDonutChartSelect($event, propietariosChartData, 'Capital Consolidado por Propietario')"></p-chart>
               <!-- Texto central del donut -->
               <div class="chart-center-text">
                 <small class="text-muted d-block text-uppercase">Total Invertido</small>
@@ -273,13 +284,16 @@
             <!-- Leyenda a la derecha -->
             <div class="chart-legend-panel">
               <div class="leyenda-container">
-                <div *ngFor="let item of propietariosLegend" class="leyenda-item">
+                <div *ngFor="let item of propietariosLegend" class="leyenda-item leyenda-clickable"
+                     (click)="abrirDetallePorGrupo('Capital Consolidado por Propietario', item.label, item.items)"
+                     title="Clic para ver inversiones de {{ item.label }}">
                   <div class="leyenda-color" [style.backgroundColor]="item.color"></div>
                   <div class="leyenda-info">
                     <span class="leyenda-label" [title]="item.label">{{ item.label }}</span>
                     <div class="leyenda-stats">
                       <span class="leyenda-valor">{{ formatCurrency(item.valor) }}</span>
                       <span class="leyenda-porcentaje">{{ item.porcentaje }}</span>
+                      <i class="pi pi-angle-right leyenda-chevron"></i>
                     </div>
                   </div>
                 </div>
@@ -293,7 +307,7 @@
           <div class="chart-title d-flex justify-content-between align-items-center">
             <div class="d-flex align-items-center" style="border: none; padding-left: 0;">
               <span>Tipo de Inversión por Propietario</span>
-              <span class="chart-legend-compact ms-2">Propietario e Instrumento</span>
+              <span class="chart-legend-compact ms-2">Propietario e Instrumento &bull; Clic para ver detalle</span>
             </div>
             <!-- Toggle de vista -->
             <div class="view-toggle-buttons">
@@ -319,7 +333,8 @@
             <div class="chart-content-split" *ngIf="hasData">
               <!-- Gráfico a la izquierda -->
               <div class="chart-wrapper">
-                <p-chart type="doughnut" [data]="propietariosTiposChartData" [options]="instrumentosChartOptions" [style]="{width: '100%', height: '100%'}"></p-chart>
+                <p-chart type="doughnut" [data]="propietariosTiposChartData" [options]="instrumentosChartOptions" [style]="{width: '100%', height: '100%'}"
+                         (onDataSelect)="onDonutChartSelect($event, propietariosTiposChartData, 'Tipo de Inversión por Propietario')"></p-chart>
                 <!-- Texto central del donut -->
                 <div class="chart-center-text">
                   <small class="text-muted d-block text-uppercase">Total Invertido</small>
@@ -329,13 +344,16 @@
               <!-- Leyenda a la derecha -->
               <div class="chart-legend-panel">
                 <div class="leyenda-container">
-                  <div *ngFor="let item of propietariosTiposLegend" class="leyenda-item">
+                  <div *ngFor="let item of propietariosTiposLegend" class="leyenda-item leyenda-clickable"
+                       (click)="abrirDetallePorGrupo('Tipo de Inversión por Propietario', item.label, item.items)"
+                       title="Clic para ver inversiones de {{ item.label }}">
                     <div class="leyenda-color" [style.backgroundColor]="item.color"></div>
                     <div class="leyenda-info">
                       <span class="leyenda-label" [title]="item.label">{{ item.label }}</span>
                       <div class="leyenda-stats">
                         <span class="leyenda-valor">{{ formatCurrency(item.valor) }}</span>
                         <span class="leyenda-porcentaje">{{ item.porcentaje }}</span>
+                        <i class="pi pi-angle-right leyenda-chevron"></i>
                       </div>
                     </div>
                   </div>
@@ -368,7 +386,9 @@
                 </div>
                 
                 <div class="ranking-body">
-                  <div *ngFor="let item of filteredPropietariosTiposRanking" class="ranking-row">
+                  <div *ngFor="let item of filteredPropietariosTiposRanking" class="ranking-row" style="cursor: pointer;"
+                       (click)="abrirDetallePorGrupo('Tipo de Inversión por Propietario', item.label, item.items)"
+                       title="Clic para ver inversiones de {{ item.label }}">
                     <span class="col-pos">{{ item.pos }}</span>
                     <div class="col-company-info">
                       <span class="company-name" [title]="item.label">{{ item.label }}</span>
@@ -392,12 +412,13 @@
         <div class="chart-card">
           <div class="chart-title">
             <span>Distribución de Bonos por Propietario</span>
-            <span class="chart-legend-compact">Sólo Bonos</span>
+            <span class="chart-legend-compact">Sólo Bonos &bull; Clic para ver detalle</span>
           </div>
           <div class="chart-content-split" *ngIf="hasData && hasBonosData">
             <!-- Gráfico a la izquierda -->
             <div class="chart-wrapper">
-              <p-chart type="doughnut" [data]="propietariosBonosChartData" [options]="instrumentosChartOptions" [style]="{width: '100%', height: '100%'}"></p-chart>
+              <p-chart type="doughnut" [data]="propietariosBonosChartData" [options]="instrumentosChartOptions" [style]="{width: '100%', height: '100%'}"
+                       (onDataSelect)="onDonutChartSelect($event, propietariosBonosChartData, 'Distribución de Bonos por Propietario')"></p-chart>
               <!-- Texto central del donut -->
               <div class="chart-center-text">
                 <small class="text-muted d-block text-uppercase">Total Invertido</small>
@@ -407,13 +428,16 @@
             <!-- Leyenda a la derecha -->
             <div class="chart-legend-panel">
               <div class="leyenda-container">
-                <div *ngFor="let item of propietariosBonosLegend" class="leyenda-item">
+                <div *ngFor="let item of propietariosBonosLegend" class="leyenda-item leyenda-clickable"
+                     (click)="abrirDetallePorGrupo('Distribución de Bonos por Propietario', item.label, item.items)"
+                     title="Clic para ver bonos de {{ item.label }}">
                   <div class="leyenda-color" [style.backgroundColor]="item.color"></div>
                   <div class="leyenda-info">
                     <span class="leyenda-label" [title]="item.label">{{ item.label }}</span>
                     <div class="leyenda-stats">
                       <span class="leyenda-valor">{{ formatCurrency(item.valor) }}</span>
                       <span class="leyenda-porcentaje">{{ item.porcentaje }}</span>
+                      <i class="pi pi-angle-right leyenda-chevron"></i>
                     </div>
                   </div>
                 </div>
@@ -426,12 +450,13 @@
         <div class="chart-card">
           <div class="chart-title">
             <span>Otras Inversiones por Propietario</span>
-            <span class="chart-legend-compact">Acciones, Obligaciones, etc.</span>
+            <span class="chart-legend-compact">Acciones, Obligaciones, etc. &bull; Clic para ver detalle</span>
           </div>
           <div class="chart-content-split" *ngIf="hasData && hasOtrasInversionesData">
             <!-- Gráfico a la izquierda -->
             <div class="chart-wrapper">
-              <p-chart type="doughnut" [data]="propietariosOtrasChartData" [options]="instrumentosChartOptions" [style]="{width: '100%', height: '100%'}"></p-chart>
+              <p-chart type="doughnut" [data]="propietariosOtrasChartData" [options]="instrumentosChartOptions" [style]="{width: '100%', height: '100%'}"
+                       (onDataSelect)="onDonutChartSelect($event, propietariosOtrasChartData, 'Otras Inversiones por Propietario')"></p-chart>
               <!-- Texto central del donut -->
               <div class="chart-center-text">
                 <small class="text-muted d-block text-uppercase">Total Invertido</small>
@@ -441,13 +466,16 @@
             <!-- Leyenda a la derecha -->
             <div class="chart-legend-panel">
               <div class="leyenda-container">
-                <div *ngFor="let item of propietariosOtrasLegend" class="leyenda-item">
+                <div *ngFor="let item of propietariosOtrasLegend" class="leyenda-item leyenda-clickable"
+                     (click)="abrirDetallePorGrupo('Otras Inversiones por Propietario', item.label, item.items)"
+                     title="Clic para ver inversiones de {{ item.label }}">
                   <div class="leyenda-color" [style.backgroundColor]="item.color"></div>
                   <div class="leyenda-info">
                     <span class="leyenda-label" [title]="item.label">{{ item.label }}</span>
                     <div class="leyenda-stats">
                       <span class="leyenda-valor">{{ formatCurrency(item.valor) }}</span>
                       <span class="leyenda-porcentaje">{{ item.porcentaje }}</span>
+                      <i class="pi pi-angle-right leyenda-chevron"></i>
                     </div>
                   </div>
                 </div>
@@ -465,10 +493,11 @@
         <div class="chart-card full-width vencimientos-card">
           <div class="chart-title">
             <span>Vencimientos por Año</span>
-            <span class="chart-legend-compact">Distribución cronológica del capital</span>
+            <span class="chart-legend-compact">Distribución cronológica del capital &bull; Clic en barra para ver detalle</span>
           </div>
           <div class="vencimientos-chart-content">
-            <p-chart *ngIf="hasData" type="bar" [data]="vencimientosChartData" [options]="barChartOptions" height="200px" [style]="{width: '100%'}"></p-chart>
+            <p-chart *ngIf="hasData" type="bar" [data]="vencimientosChartData" [options]="barChartOptions" height="200px" [style]="{width: '100%'}"
+                     (onDataSelect)="onBarChartSelect($event, vencimientosChartData, 'Vencimientos por Año', 'Año')"></p-chart>
             <div *ngIf="!hasData" class="no-data-msg">No hay datos de vencimientos para mostrar</div>
           </div>
         </div>
@@ -485,7 +514,8 @@
             <span class="chart-legend-compact">Por Tasa de Rendimiento</span>
           </div>
           <div class="rate-chart-content">
-            <p-chart *ngIf="hasData && rendimientoBonosChartData" type="bar" [data]="rendimientoBonosChartData" [options]="horizontalBarChartOptions" [height]="rendimientoBonosChartHeight" [style]="{width: '100%'}"></p-chart>
+            <p-chart *ngIf="hasData && rendimientoBonosChartData" type="bar" [data]="rendimientoBonosChartData" [options]="horizontalBarChartOptions" [height]="rendimientoBonosChartHeight" [style]="{width: '100%'}"
+                     (onDataSelect)="onBarChartSelect($event, rendimientoBonosChartData, 'Rendimiento en Bonos', 'Rendimiento')"></p-chart>
             <div *ngIf="!hasData || !rendimientoBonosChartData" class="no-data-msg">No hay datos de bonos para mostrar</div>
           </div>
         </div>
@@ -501,7 +531,8 @@
             <span class="chart-legend-compact">Por Tasa de Rendimiento</span>
           </div>
           <div class="rate-chart-content">
-            <p-chart *ngIf="hasData && rendimientoOtrasChartData" type="bar" [data]="rendimientoOtrasChartData" [options]="horizontalBarChartOptions" [height]="rendimientoOtrasChartHeight" [style]="{width: '100%'}"></p-chart>
+            <p-chart *ngIf="hasData && rendimientoOtrasChartData" type="bar" [data]="rendimientoOtrasChartData" [options]="horizontalBarChartOptions" [height]="rendimientoOtrasChartHeight" [style]="{width: '100%'}"
+                     (onDataSelect)="onBarChartSelect($event, rendimientoOtrasChartData, 'Rendimiento en Otras Inversiones', 'Rendimiento')"></p-chart>
             <div *ngIf="!hasData || !rendimientoOtrasChartData" class="no-data-msg">No hay datos de otras inversiones para mostrar</div>
           </div>
         </div>
@@ -518,7 +549,8 @@
             <span class="chart-legend-compact">Por Tasa Cupón</span>
           </div>
           <div class="rate-chart-content">
-            <p-chart *ngIf="hasData && hasTasaBonosData" type="bar" [data]="tasaBonosChartData" [options]="horizontalBarChartOptions" [height]="tasaBonosChartHeight" [style]="{width: '100%'}"></p-chart>
+            <p-chart *ngIf="hasData && hasTasaBonosData" type="bar" [data]="tasaBonosChartData" [options]="horizontalBarChartOptions" [height]="tasaBonosChartHeight" [style]="{width: '100%'}"
+                     (onDataSelect)="onBarChartSelect($event, tasaBonosChartData, 'Tasa de Interés en Bonos', 'Tasa')"></p-chart>
             <div *ngIf="!hasData || !hasTasaBonosData" class="no-data-msg">No hay tasas de bonos para mostrar</div>
           </div>
         </div>
@@ -534,11 +566,110 @@
             <span class="chart-legend-compact">Por Tasa de Interés</span>
           </div>
           <div class="rate-chart-content">
-            <p-chart *ngIf="hasData && hasTasaOtrasData" type="bar" [data]="tasaOtrasChartData" [options]="horizontalBarChartOptions" [height]="tasaOtrasChartHeight" [style]="{width: '100%'}"></p-chart>
+            <p-chart *ngIf="hasData && hasTasaOtrasData" type="bar" [data]="tasaOtrasChartData" [options]="horizontalBarChartOptions" [height]="tasaOtrasChartHeight" [style]="{width: '100%'}"
+                     (onDataSelect)="onBarChartSelect($event, tasaOtrasChartData, 'Tasa de Interés en Otras Inversiones', 'Tasa')"></p-chart>
             <div *ngIf="!hasData || !hasTasaOtrasData" class="no-data-msg">No hay tasas de otras inversiones para mostrar</div>
           </div>
         </div>
       </div>
     </p-tabPanel>
   </p-tabView>
+
+  <!-- Modal de Detalle de Inversiones (Drill-down al hacer clic en barras) -->
+  <p-dialog [(visible)]="displayDetalleBarraDialog"
+            [header]="detalleBarraTitulo"
+            [modal]="true"
+            [closable]="true"
+            [dismissableMask]="true"
+            [draggable]="false"
+            [resizable]="false"
+            [style]="{ width: '85vw', maxWidth: '1060px' }"
+            styleClass="app-custom-modal"
+            appendTo="body">
+
+    <div class="d-flex flex-column gap-3">
+      <!-- Resumen superior -->
+      <div class="drilldown-summary-grid">
+        <div class="drilldown-kpi">
+          <span class="drilldown-kpi-label">Inversiones Encontradas</span>
+          <span class="drilldown-kpi-value text-dark">{{ detalleBarraInversiones.length }}</span>
+          <span class="drilldown-kpi-sub">{{ detalleBarraSubtitulo }}</span>
+        </div>
+        <div class="drilldown-kpi">
+          <span class="drilldown-kpi-label">Valor Nominal Total</span>
+          <span class="drilldown-kpi-value text-dark">{{ formatCurrency(detalleBarraTotalNominal) }}</span>
+        </div>
+        <div class="drilldown-kpi drilldown-kpi-highlight">
+          <span class="drilldown-kpi-label text-success">Capital Invertido Total</span>
+          <span class="drilldown-kpi-value text-success">{{ formatCurrency(detalleBarraTotalCapital) }}</span>
+        </div>
+      </div>
+
+      <!-- Tabla de inversiones -->
+      <div class="drilldown-table-wrap">
+        <table class="table table-sm table-hover align-middle mb-0 drilldown-table">
+          <thead class="sticky-top">
+            <tr>
+              <th style="width: 68px;">ID</th>
+              <th>Propietario</th>
+              <th>Instrumento / Emisor</th>
+              <th>Tipo</th>
+              <th class="text-end">Tasa</th>
+              <th class="text-end">Rend.</th>
+              <th class="text-center">Compra</th>
+              <th class="text-center">Vencim.</th>
+              <th class="text-end">Nominal</th>
+              <th class="text-end">Capital Invertido</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let inv of detalleBarraInversiones">
+              <td class="fw-bold text-secondary tabular-nums">
+                <span *ngIf="inv.id_inversion">#{{ inv.id_inversion }}</span>
+                <span *ngIf="!inv.id_inversion" class="badge bg-light text-secondary border">RV</span>
+              </td>
+              <td class="text-nowrap fw-semibold text-dark">{{ getPropietarioNombre(inv) }}</td>
+              <td>
+                <div class="fw-semibold text-dark">{{ inv.instrumento?.nombre || '-' }}</div>
+                <div class="text-muted small" *ngIf="inv.instrumento?.emisor?.nombre">
+                  {{ inv.instrumento?.emisor?.nombre }}
+                  <span *ngIf="inv.liquidacion"> &bull; Liq. {{ inv.liquidacion }}</span>
+                </div>
+              </td>
+              <td class="text-nowrap">
+                <span class="badge bg-light text-secondary border fw-normal">
+                  {{ inv.instrumento?.tipoInversion?.nombre || '-' }}
+                </span>
+              </td>
+              <td class="text-end fw-semibold text-success tabular-nums">{{ getTasaDisplay(inv) }}</td>
+              <td class="text-end text-secondary tabular-nums">{{ getRendimientoDisplay(inv) }}</td>
+              <td class="text-center text-nowrap text-muted tabular-nums">{{ formatDateShort(inv.fecha_compra) }}</td>
+              <td class="text-center text-nowrap text-dark tabular-nums">{{ formatDateShort(inv.instrumento?.fecha_vencimiento) }}</td>
+              <td class="text-end text-muted tabular-nums">
+                {{ (inv.valor_nominal && inv.valor_nominal > 0) ? formatCurrency(inv.valor_nominal) : '-' }}
+              </td>
+              <td class="text-end fw-bold text-dark tabular-nums">{{ formatCurrency(inv.capital_invertido) }}</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="8" class="text-end fw-bold text-secondary text-uppercase small">Totales ({{ detalleBarraInversiones.length }}):</td>
+              <td class="text-end fw-bold text-dark tabular-nums">{{ formatCurrency(detalleBarraTotalNominal) }}</td>
+              <td class="text-end fw-bold text-success tabular-nums">{{ formatCurrency(detalleBarraTotalCapital) }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+
+    <ng-template pTemplate="footer">
+      <div class="d-flex justify-content-end w-100">
+        <button type="button" class="btn btn-outline-secondary btn-sm px-4 d-flex align-items-center gap-1.5"
+                (click)="displayDetalleBarraDialog = false">
+          <i class="bi bi-x-circle"></i>
+          <span>Cerrar</span>
+        </button>
+      </div>
+    </ng-template>
+  </p-dialog>
 </div>
