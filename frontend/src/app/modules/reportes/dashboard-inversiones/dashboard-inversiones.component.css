@@ -570,3 +570,69 @@
 .ranking-body::-webkit-scrollbar-thumb:hover {
   background: #999;
 }
+
+/* Tarjetas de Rendimiento y Tasas de Interés */
+.chart-card.rate-card {
+  min-height: 340px;
+  height: auto;
+}
+
+.rate-chart-content {
+  width: 100%;
+  flex-grow: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chart-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chart-title-emerald {
+  border-left-color: #047857 !important;
+}
+
+.chart-title-orange {
+  border-left-color: #f97316 !important;
+}
+
+.chart-title-amber {
+  border-left-color: #d97706 !important;
+}
+
+.rate-avg-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-variant-numeric: tabular-nums;
+}
+
+.rate-avg-green {
+  background-color: #f0fdf4;
+  color: #15803d;
+  border-color: #bbf7d0;
+}
+
+.rate-avg-emerald {
+  background-color: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+.rate-avg-orange {
+  background-color: #fff7ed;
+  color: #c2410c;
+  border-color: #fed7aa;
+}
+
+.rate-avg-amber {
+  background-color: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}

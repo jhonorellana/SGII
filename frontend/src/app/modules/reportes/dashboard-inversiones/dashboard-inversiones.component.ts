@@ -52,6 +52,20 @@ export class DashboardInversionesComponent implements OnInit {
   hasData = false;
   hasBonosData = false;
   hasOtrasInversionesData = false;
+  hasTasaBonosData = false;
+  hasTasaOtrasData = false;
+
+  // Promedios ponderados por bloque (Rendimientos y Tasas)
+  rendimientoPromedioBonos = 0;
+  rendimientoPromedioOtras = 0;
+  tasaPromedioBonos = 0;
+  tasaPromedioOtras = 0;
+
+  // Alturas dinámicas para gráficos horizontales de rendimiento y tasas
+  rendimientoBonosChartHeight = '260px';
+  rendimientoOtrasChartHeight = '260px';
+  tasaBonosChartHeight = '320px';
+  tasaOtrasChartHeight = '260px';
 
   // Chart data
   instrumentosChartData: any;
@@ -63,6 +77,8 @@ export class DashboardInversionesComponent implements OnInit {
   vencimientosChartData: any;
   rendimientoBonosChartData: any;
   rendimientoOtrasChartData: any;
+  tasaBonosChartData: any;
+  tasaOtrasChartData: any;
 
   // Chart configurations
   donutChartOptions: any;
@@ -264,6 +280,12 @@ export class DashboardInversionesComponent implements OnInit {
       this.tasaReferencialPromedio = 0;
       this.hasBonosData = false;
       this.hasOtrasInversionesData = false;
+      this.hasTasaBonosData = false;
+      this.hasTasaOtrasData = false;
+      this.rendimientoPromedioBonos = 0;
+      this.rendimientoPromedioOtras = 0;
+      this.tasaPromedioBonos = 0;
+      this.tasaPromedioOtras = 0;
       this.instrumentosChartData = null;
       this.instrumentosLegend = [];
       this.emisoresChartData = null;
@@ -279,6 +301,8 @@ export class DashboardInversionesComponent implements OnInit {
       this.vencimientosChartData = null;
       this.rendimientoBonosChartData = null;
       this.rendimientoOtrasChartData = null;
+      this.tasaBonosChartData = null;
+      this.tasaOtrasChartData = null;
       this.cdr.detectChanges();
       return;
     }
@@ -325,6 +349,8 @@ export class DashboardInversionesComponent implements OnInit {
     this.generateVencimientosChart();
     this.generateRendimientosBonosChart();
     this.generateRendimientosOtrasChart();
+    this.generateTasasBonosChart();
+    this.generateTasasOtrasChart();
   }
 
   private isJhonSelected(): boolean {
@@ -836,67 +862,135 @@ export class DashboardInversionesComponent implements OnInit {
     };
   }
 
-  private generateRendimientosBonosChart(): void {
-    const bonosInversiones = this.filteredInversiones.filter(inv => (inv.instrumento?.tipoInversion?.nombre || '').toUpperCase().includes('BONO'));
-    if (bonosInversiones.length === 0) {
-      this.rendimientoBonosChartData = null;
-      return;
+  private getTipoInversionId(inv: Inversion): number {
+    return Number((inv.instrumento as any)?.id_tipo_inversion || inv.instrumento?.tipoInversion?.id_tipo_inversion || 0);
+  }
+
+  private isBonoInversion(inv: Inversion): boolean {
+    return (inv.instrumento?.tipoInversion?.nombre || '').toUpperCase().includes('BONO')
+      || this.getTipoInversionId(inv) === 4;
+  }
+
+  private normalizeRate(val: number): number {
+    return Math.round(val * 1000) / 1000;
+  }
+
+  private formatRateLabel(rate: number): string {
+    return rate.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 3
+    }) + '%';
+  }
+
+  private buildHorizontalRateChart(
+    items: Inversion[],
+    rateExtractor: (inv: Inversion) => number,
+    datasetLabel: string,
+    color: string
+  ): { chartData: any; weightedAvg: number; height: string } | null {
+    if (!items || items.length === 0) {
+      return null;
     }
 
+    const amounts = new Map<number, number>();
     const counts = new Map<number, number>();
-    bonosInversiones.forEach(inv => {
-      const rate = Number(inv.rendimiento_nominal || inv.tasa_interes || 0);
+    let totalAmount = 0;
+    let weightedSum = 0;
+
+    items.forEach(inv => {
+      const rate = this.normalizeRate(rateExtractor(inv));
       const amt = Number(inv.capital_invertido || 0);
-      counts.set(rate, (counts.get(rate) || 0) + amt);
+      amounts.set(rate, (amounts.get(rate) || 0) + amt);
+      counts.set(rate, (counts.get(rate) || 0) + 1);
+      totalAmount += amt;
+      weightedSum += rate * amt;
     });
 
-    const sortedRates = Array.from(counts.keys()).sort((a, b) => a - b);
-    const labels = sortedRates.map(rate => `${rate.toFixed(2)}%`);
-    const data = sortedRates.map(rate => counts.get(rate) || 0);
+    const sortedRates = Array.from(amounts.keys()).sort((a, b) => a - b);
+    const labels = sortedRates.map(rate => this.formatRateLabel(rate));
+    const data = sortedRates.map(rate => amounts.get(rate) || 0);
+    const itemCounts = sortedRates.map(rate => counts.get(rate) || 0);
+    const weightedAvg = totalAmount > 0 ? (weightedSum / totalAmount) : 0;
+    const height = `${Math.max(250, sortedRates.length * 28 + 50)}px`;
 
-    this.rendimientoBonosChartData = {
-      labels: labels,
-      datasets: [{
-        label: 'Monto en Bonos',
-        data: data,
-        backgroundColor: '#22c55e',
-        borderRadius: 4,
-        borderWidth: 0
-      }]
+    return {
+      chartData: {
+        labels: labels,
+        datasets: [{
+          label: datasetLabel,
+          data: data,
+          backgroundColor: color,
+          borderRadius: 4,
+          borderWidth: 0,
+          _counts: itemCounts,
+          _total: totalAmount
+        }]
+      },
+      weightedAvg,
+      height
     };
   }
 
-  private generateRendimientosOtrasChart(): void {
-    const otrasInversiones = this.filteredInversiones.filter(inv => 
-      !(inv.instrumento?.tipoInversion?.nombre || '').toUpperCase().includes('BONO')
-      && inv.instrumento?.tipoInversion?.id_tipo_inversion !== 203
+  private generateRendimientosBonosChart(): void {
+    const bonosInversiones = this.filteredInversiones.filter(inv => this.isBonoInversion(inv));
+    const res = this.buildHorizontalRateChart(
+      bonosInversiones,
+      inv => Number(inv.rendimiento_nominal || inv.tasa_interes || 0),
+      'Monto en Bonos',
+      '#22c55e'
     );
-    if (otrasInversiones.length === 0) {
-      this.rendimientoOtrasChartData = null;
-      return;
-    }
+    this.rendimientoBonosChartData = res ? res.chartData : null;
+    this.rendimientoPromedioBonos = res ? res.weightedAvg : 0;
+    this.rendimientoBonosChartHeight = res ? res.height : '260px';
+  }
 
-    const counts = new Map<number, number>();
-    otrasInversiones.forEach(inv => {
-      const rate = Number(inv.rendimiento_nominal || inv.tasa_interes || 0);
-      const amt = Number(inv.capital_invertido || 0);
-      counts.set(rate, (counts.get(rate) || 0) + amt);
+  private generateRendimientosOtrasChart(): void {
+    const otrasInversiones = this.filteredInversiones.filter(inv => {
+      const tipoId = this.getTipoInversionId(inv);
+      return !this.isBonoInversion(inv) && ![203, 91].includes(tipoId);
     });
+    const res = this.buildHorizontalRateChart(
+      otrasInversiones,
+      inv => Number(inv.rendimiento_nominal || inv.tasa_interes || 0),
+      'Monto en Otras Inversiones',
+      '#f97316'
+    );
+    this.rendimientoOtrasChartData = res ? res.chartData : null;
+    this.rendimientoPromedioOtras = res ? res.weightedAvg : 0;
+    this.rendimientoOtrasChartHeight = res ? res.height : '260px';
+  }
 
-    const sortedRates = Array.from(counts.keys()).sort((a, b) => a - b);
-    const labels = sortedRates.map(rate => `${rate.toFixed(2)}%`);
-    const data = sortedRates.map(rate => counts.get(rate) || 0);
+  private generateTasasBonosChart(): void {
+    const bonosInversiones = this.filteredInversiones.filter(inv =>
+      this.isBonoInversion(inv) && Number(inv.capital_invertido || 0) > 0
+    );
+    const res = this.buildHorizontalRateChart(
+      bonosInversiones,
+      inv => Number(inv.tasa_interes || inv.instrumento?.tasa_referencial || 0),
+      'Monto en Bonos',
+      '#047857'
+    );
+    this.hasTasaBonosData = !!res;
+    this.tasaBonosChartData = res ? res.chartData : null;
+    this.tasaPromedioBonos = res ? res.weightedAvg : 0;
+    this.tasaBonosChartHeight = res ? res.height : '280px';
+  }
 
-    this.rendimientoOtrasChartData = {
-      labels: labels,
-      datasets: [{
-        label: 'Monto en Otras Inversiones',
-        data: data,
-        backgroundColor: '#f97316',
-        borderRadius: 4,
-        borderWidth: 0
-      }]
-    };
+  private generateTasasOtrasChart(): void {
+    const otrasInversiones = this.filteredInversiones.filter(inv => {
+      const tipoId = this.getTipoInversionId(inv);
+      return !this.isBonoInversion(inv) && ![203, 91].includes(tipoId) && Number(inv.capital_invertido || 0) > 0;
+    });
+    const res = this.buildHorizontalRateChart(
+      otrasInversiones,
+      inv => Number(inv.tasa_interes || inv.instrumento?.tasa_referencial || 0),
+      'Monto en Otras Inversiones',
+      '#d97706'
+    );
+    this.hasTasaOtrasData = !!res;
+    this.tasaOtrasChartData = res ? res.chartData : null;
+    this.tasaPromedioOtras = res ? res.weightedAvg : 0;
+    this.tasaOtrasChartHeight = res ? res.height : '260px';
   }
 
   setupChartOptions(): void {
@@ -1034,7 +1128,7 @@ export class DashboardInversionesComponent implements OnInit {
       maintainAspectRatio: false
     };
 
-    // Options for horizontal bar charts ( tasas de rendimiento )
+    // Options for horizontal bar charts (tasas de rendimiento y tasas de interés)
     this.horizontalBarChartOptions = {
       indexAxis: 'y',
       plugins: {
@@ -1044,7 +1138,13 @@ export class DashboardInversionesComponent implements OnInit {
           padding: 10,
           callbacks: {
             label: (context: any) => {
-              return ` Monto: ${this.formatCurrency(context.raw)}`;
+              const amount = Number(context.raw || 0);
+              const ds = context.dataset || {};
+              const total = Number(ds._total || 0);
+              const count = Array.isArray(ds._counts) ? ds._counts[context.dataIndex] : null;
+              const pct = total > 0 ? ((amount / total) * 100).toFixed(1) : '0.0';
+              const invText = count != null ? ` • ${count} ${count === 1 ? 'inversión' : 'inversiones'}` : '';
+              return ` Monto: ${this.formatCurrency(amount)} (${pct}%)${invText}`;
             }
           }
         },
@@ -1066,7 +1166,11 @@ export class DashboardInversionesComponent implements OnInit {
         },
         y: {
           grid: { display: false },
-          ticks: { color: '#6c757d', font: { size: 9, weight: '600' } }
+          ticks: {
+            color: '#495057',
+            font: { size: 10, weight: '600' },
+            autoSkip: false
+          }
         }
       },
       responsive: true,

@@ -459,8 +459,8 @@
       </div>
     </p-tabPanel>
 
-    <!-- Tab 3: Rendimiento y Vencimientos -->
-    <p-tabPanel header="Rendimiento y Vencimientos" leftIcon="pi pi-chart-bar">
+    <!-- Tab 3: Rendimiento, Tasas y Vencimientos -->
+    <p-tabPanel header="Rendimiento, Tasas y Vencimientos" leftIcon="pi pi-chart-bar">
       <div class="charts-grid">
         <div class="chart-card full-width vencimientos-card">
           <div class="chart-title">
@@ -473,25 +473,69 @@
           </div>
         </div>
 
-        <div class="chart-card">
+        <!-- Fila 2: Rendimientos -->
+        <div class="chart-card rate-card">
           <div class="chart-title">
-            <span>Rendimiento en Bonos</span>
+            <div class="chart-title-group">
+              <span>Rendimiento en Bonos</span>
+              <span *ngIf="hasData && rendimientoBonosChartData" class="rate-avg-badge rate-avg-green">
+                Prom. {{ formatPercentage(rendimientoPromedioBonos) }}
+              </span>
+            </div>
             <span class="chart-legend-compact">Por Tasa de Rendimiento</span>
           </div>
-          <div class="chart-content">
-            <p-chart *ngIf="hasData && hasBonosData" type="bar" [data]="rendimientoBonosChartData" [options]="horizontalBarChartOptions" [style]="{width: '100%', height: '100%'}"></p-chart>
-            <div *ngIf="!hasData || !hasBonosData" class="no-data-msg">No hay datos de bonos para mostrar</div>
+          <div class="rate-chart-content">
+            <p-chart *ngIf="hasData && rendimientoBonosChartData" type="bar" [data]="rendimientoBonosChartData" [options]="horizontalBarChartOptions" [height]="rendimientoBonosChartHeight" [style]="{width: '100%'}"></p-chart>
+            <div *ngIf="!hasData || !rendimientoBonosChartData" class="no-data-msg">No hay datos de bonos para mostrar</div>
           </div>
         </div>
 
-        <div class="chart-card">
-          <div class="chart-title">
-            <span>Rendimiento en Otras Inversiones</span>
+        <div class="chart-card rate-card">
+          <div class="chart-title chart-title-orange">
+            <div class="chart-title-group">
+              <span>Rendimiento en Otras Inversiones</span>
+              <span *ngIf="hasData && rendimientoOtrasChartData" class="rate-avg-badge rate-avg-orange">
+                Prom. {{ formatPercentage(rendimientoPromedioOtras) }}
+              </span>
+            </div>
             <span class="chart-legend-compact">Por Tasa de Rendimiento</span>
           </div>
-          <div class="chart-content">
-            <p-chart *ngIf="hasData && hasOtrasInversionesData" type="bar" [data]="rendimientoOtrasChartData" [options]="horizontalBarChartOptions" [style]="{width: '100%', height: '100%'}"></p-chart>
-            <div *ngIf="!hasData || !hasOtrasInversionesData" class="no-data-msg">No hay datos de otras inversiones para mostrar</div>
+          <div class="rate-chart-content">
+            <p-chart *ngIf="hasData && rendimientoOtrasChartData" type="bar" [data]="rendimientoOtrasChartData" [options]="horizontalBarChartOptions" [height]="rendimientoOtrasChartHeight" [style]="{width: '100%'}"></p-chart>
+            <div *ngIf="!hasData || !rendimientoOtrasChartData" class="no-data-msg">No hay datos de otras inversiones para mostrar</div>
+          </div>
+        </div>
+
+        <!-- Fila 3: Tasas de Interés (Cupón / Referencial) -->
+        <div class="chart-card rate-card">
+          <div class="chart-title chart-title-emerald">
+            <div class="chart-title-group">
+              <span>Tasa de Interés en Bonos</span>
+              <span *ngIf="hasData && hasTasaBonosData" class="rate-avg-badge rate-avg-emerald">
+                Prom. {{ formatPercentage(tasaPromedioBonos) }}
+              </span>
+            </div>
+            <span class="chart-legend-compact">Por Tasa Cupón</span>
+          </div>
+          <div class="rate-chart-content">
+            <p-chart *ngIf="hasData && hasTasaBonosData" type="bar" [data]="tasaBonosChartData" [options]="horizontalBarChartOptions" [height]="tasaBonosChartHeight" [style]="{width: '100%'}"></p-chart>
+            <div *ngIf="!hasData || !hasTasaBonosData" class="no-data-msg">No hay tasas de bonos para mostrar</div>
+          </div>
+        </div>
+
+        <div class="chart-card rate-card">
+          <div class="chart-title chart-title-amber">
+            <div class="chart-title-group">
+              <span>Tasa de Interés en Otras Inversiones</span>
+              <span *ngIf="hasData && hasTasaOtrasData" class="rate-avg-badge rate-avg-amber">
+                Prom. {{ formatPercentage(tasaPromedioOtras) }}
+              </span>
+            </div>
+            <span class="chart-legend-compact">Por Tasa de Interés</span>
+          </div>
+          <div class="rate-chart-content">
+            <p-chart *ngIf="hasData && hasTasaOtrasData" type="bar" [data]="tasaOtrasChartData" [options]="horizontalBarChartOptions" [height]="tasaOtrasChartHeight" [style]="{width: '100%'}"></p-chart>
+            <div *ngIf="!hasData || !hasTasaOtrasData" class="no-data-msg">No hay tasas de otras inversiones para mostrar</div>
           </div>
         </div>
       </div>
