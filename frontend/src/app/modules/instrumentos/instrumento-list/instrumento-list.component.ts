@@ -109,7 +109,7 @@ export class InstrumentoListComponent implements OnInit, AfterViewInit {
     { field: 'nombre', header: 'Nombre' },
     { field: 'emisor.nombre', header: 'Emisor' },
     { field: 'tipoInversion.nombre', header: 'Tipo Inversión' },
-    { field: 'tasa_referencial', header: 'Tasa Referencial' },
+    { field: 'tasa_referencial', header: 'Tasa' },
     { field: 'total_invertido', header: 'Total Invertido' },
     { field: 'calificacion_riesgo', header: 'Calificación Riesgo' },
     { field: 'fecha_emision', header: 'Fecha Emisión' },
@@ -404,6 +404,16 @@ export class InstrumentoListComponent implements OnInit, AfterViewInit {
     }).format(num / 100);
   }
 
+  formatTasa(value: number | string | null | undefined): string {
+    if (value === null || value === undefined || value === '' || value === '-') return '-';
+    const num = typeof value === 'string' ? parseFloat(value) : value;
+    if (isNaN(num)) return '-';
+    return num.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 3
+    }) + '%';
+  }
+
   // --- HELPER METHODS ---
   formatCurrency(value: number | string | undefined | null): string {
     if (value === undefined || value === null || value === '') return '$0.00';
@@ -607,7 +617,7 @@ export class InstrumentoListComponent implements OnInit, AfterViewInit {
       'Nombre': i.nombre,
       'Emisor': i.emisor?.nombre || '',
       'Tipo Inversión': i.tipoInversion?.nombre || '',
-      'Tasa Referencial': i.tasa_referencial ? i.tasa_referencial + '%' : '',
+      'Tasa': i.tasa_referencial != null ? this.formatTasa(i.tasa_referencial) : '',
       'Total Invertido': i.total_invertido ? '$' + Number(i.total_invertido).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '$0.00',
       'Calificación Riesgo': i.calificacion_riesgo || '',
       'Fecha Emisión': this.formatDate(i.fecha_emision),
@@ -629,7 +639,7 @@ export class InstrumentoListComponent implements OnInit, AfterViewInit {
       'Nombre': i.nombre,
       'Emisor': i.emisor?.nombre || '',
       'Tipo Inversión': i.tipoInversion?.nombre || '',
-      'Tasa Referencial': i.tasa_referencial ? i.tasa_referencial + '%' : '',
+      'Tasa': i.tasa_referencial != null ? this.formatTasa(i.tasa_referencial) : '',
       'Total Invertido': i.total_invertido ? '$' + Number(i.total_invertido).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '$0.00',
       'Calificación Riesgo': i.calificacion_riesgo || '',
       'Fecha Emisión': this.formatDate(i.fecha_emision),
