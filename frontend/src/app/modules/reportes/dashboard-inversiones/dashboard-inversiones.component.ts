@@ -34,10 +34,12 @@ export class DashboardInversionesComponent implements OnInit {
 
   // Dropdown options
   propietarios: any[] = [];
+  tiposInversion: any[] = [];
   emisores: any[] = [];
 
   // Filter models
   selectedPropietarios: number[] = [];
+  selectedTiposInversion: number[] = [];
   selectedEmisor: number | null = null;
   fechaDesde: Date | null = null;
   fechaHasta: Date | null = null;
@@ -228,17 +230,46 @@ export class DashboardInversionesComponent implements OnInit {
     });
     this.propietarios = Array.from(uniquePropietariosMap.values()).sort((a, b) => a.nombre.localeCompare(b.nombre));
 
-    // Extract unique issuers
+    // Extract unique issuers (tanto Renta Fija como Renta Variable)
     const uniqueEmisoresMap = new Map<number, any>();
     this.inversiones.forEach(inv => {
-      if (inv.instrumento?.emisor && !uniqueEmisoresMap.has(inv.instrumento.id_emisor)) {
-        uniqueEmisoresMap.set(inv.instrumento.id_emisor, {
-          id_emisor: inv.instrumento.id_emisor,
-          nombre: inv.instrumento.emisor.nombre
+      const emisorId = this.getEmisorId(inv);
+      const emisorNombre = inv.instrumento?.emisor?.nombre;
+      if (emisorId > 0 && emisorNombre && !uniqueEmisoresMap.has(emisorId)) {
+        uniqueEmisoresMap.set(emisorId, {
+          id_emisor: emisorId,
+          nombre: emisorNombre
         });
       }
     });
     this.emisores = Array.from(uniqueEmisoresMap.values()).sort((a, b) => a.nombre.localeCompare(b.nombre));
+
+    // Extract unique investment types (Papel Comercial, Obligación, Bono del Estado, Acciones, etc.)
+    const uniqueTiposMap = new Map<number, any>();
+    this.inversiones.forEach(inv => {
+      const tipoId = this.getTipoInversionId(inv);
+      const tipoNombre = inv.instrumento?.tipoInversion?.nombre;
+      if (tipoId > 0 && tipoNombre && !uniqueTiposMap.has(tipoId)) {
+        uniqueTiposMap.set(tipoId, {
+          id_tipo_inversion: tipoId,
+          nombre: tipoNombre
+        });
+      }
+    });
+    this.tiposInversion = Array.from(uniqueTiposMap.values()).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  }
+
+  private getEmisorId(inv: Inversion): number {
+    return Number((inv.instrumento as any)?.id_emisor ?? inv.instrumento?.emisor?.id_emisor ?? 0);
+  }
+
+  private hasLocalFilters(): boolean {
+    return !!(
+      this.selectedEmisor ||
+      (this.selectedTiposInversion && this.selectedTiposInversion.length > 0) ||
+      this.fechaDesde ||
+      this.fechaHasta
+    );
   }
 
   onFilterChange(): void {
@@ -250,8 +281,15 @@ export class DashboardInversionesComponent implements OnInit {
           return false;
         }
       }
+      // Tipo de Inversión (soporte para selección múltiple)
+      if (this.selectedTiposInversion && this.selectedTiposInversion.length > 0) {
+        const invTipoId = this.getTipoInversionId(inv);
+        if (!this.selectedTiposInversion.map(Number).includes(invTipoId)) {
+          return false;
+        }
+      }
       // Emisor
-      if (this.selectedEmisor && inv.instrumento?.id_emisor !== this.selectedEmisor) {
+      if (this.selectedEmisor && this.getEmisorId(inv) !== Number(this.selectedEmisor)) {
         return false;
       }
       // Fecha Desde
@@ -272,6 +310,7 @@ export class DashboardInversionesComponent implements OnInit {
 
   clearFilters(): void {
     this.selectedPropietarios = [];
+    this.selectedTiposInversion = [];
     this.selectedEmisor = null;
     this.fechaDesde = null;
     this.fechaHasta = null;
@@ -350,7 +389,12 @@ export class DashboardInversionesComponent implements OnInit {
     this.tasaReferencialPromedio = sumInvertidoForYield > 0 ? (sumWeightedTasaReferencial / sumInvertidoForYield) : 0;
 
     // 2. Generate Chart Data Sets
-    this.loadPatrimonioData();
+    if (this.hasLocalFilters()) {
+      this.bonosProximoValTemp = 0;
+      this.buildInstrumentosFromFilteredInversiones();
+    } else {
+      this.loadPatrimonioData();
+    }
     this.generateEmisoresChart();
     this.generatePropietariosChart();
     this.generatePropietariosTiposChart();
@@ -361,6 +405,41 @@ export class DashboardInversionesComponent implements OnInit {
     this.generateRendimientosOtrasChart();
     this.generateTasasBonosChart();
     this.generateTasasOtrasChart();
+  }
+
+  private buildInstrumentosFromFilteredInversiones(): void {
+    const counts = new Map<string, number>();
+    this.filteredInversiones.forEach(inv => {
+      const label = inv.instrumento?.tipoInversion?.nombre || 'Otros';
+      const amt = Number(inv.capital_invertido || 0);
+      if (amt > 0) {
+        counts.set(label, (counts.get(label) || 0) + amt);
+      }
+    });
+
+    const filtered = Array.from(counts.entries())
+      .map(([detalle, valor]) => ({ detalle, valor }))
+      .sort((a, b) => b.valor - a.valor);
+
+    const labels = filtered.map(item => item.detalle);
+    const data = filtered.map(item => item.valor);
+    const total = data.reduce((a, b) => a + b, 0);
+
+    this.totalInvertidoPatrimonio = total;
+    this.instrumentosChartData = {
+      labels: labels,
+      datasets: [{
+        data: data,
+        backgroundColor: this.colorsList.slice(0, labels.length),
+        borderWidth: 1
+      }]
+    };
+    this.instrumentosLegend = filtered.map((item, idx) => ({
+      color: this.colorsList[idx % this.colorsList.length],
+      label: item.detalle,
+      valor: item.valor,
+      porcentaje: total > 0 ? ((item.valor / total) * 100).toFixed(1) + '%' : '0%'
+    }));
   }
 
   private isJhonSelected(): boolean {
@@ -1409,9 +1488,9 @@ export class DashboardInversionesComponent implements OnInit {
       items = this.filteredInversiones.filter(inv => this.getTipoInversionId(inv) === 3);
     } else if (norm.includes('obligacion')) {
       items = this.filteredInversiones.filter(inv => this.getTipoInversionId(inv) === 5);
-    } else if (norm.includes('sin inter')) {
+    } else if (norm.includes('sin inter') || norm.includes('sin pago inter')) {
       items = this.filteredInversiones.filter(inv => this.getTipoInversionId(inv) === 203);
-    } else if (norm.includes('pago inter')) {
+    } else if (norm.includes('pago inter') || norm.includes('con pago inter')) {
       items = this.filteredInversiones.filter(inv => this.getTipoInversionId(inv) === 73);
     } else if (norm.includes('titulariz')) {
       items = this.filteredInversiones.filter(inv => this.getTipoInversionId(inv) === 75);
@@ -1419,7 +1498,7 @@ export class DashboardInversionesComponent implements OnInit {
       items = this.filteredInversiones.filter(inv => this.getTipoInversionId(inv) === 91);
     } else {
       items = this.filteredInversiones.filter(inv =>
-        (inv.instrumento?.tipoInversion?.nombre || '').toLowerCase().includes(norm)
+        (inv.instrumento?.tipoInversion?.nombre || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(norm)
       );
     }
 

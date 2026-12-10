@@ -28,6 +28,27 @@
       </div>
 
       <div class="filter-field">
+        <label>Tipo de Inversión</label>
+        <p-multiSelect
+          [(ngModel)]="selectedTiposInversion"
+          [options]="tiposInversion"
+          optionLabel="nombre"
+          optionValue="id_tipo_inversion"
+          defaultLabel="Todos los tipos"
+          selectedItemsLabel="{0} tipos"
+          [maxSelectedLabels]="2"
+          [showClear]="true"
+          (onChange)="onFilterChange()"
+          (onClear)="onFilterChange()"
+          [filter]="true"
+          filterPlaceHolder="Buscar tipo..."
+          emptyFilterMessage="No se encontraron tipos"
+          appendTo="body"
+          styleClass="w-100">
+        </p-multiSelect>
+      </div>
+
+      <div class="filter-field">
         <label>Emisor</label>
         <p-dropdown
           [(ngModel)]="selectedEmisor"
@@ -36,6 +57,11 @@
           optionValue="id_emisor"
           placeholder="Todos los emisores"
           [showClear]="true"
+          [filter]="true"
+          filterBy="nombre"
+          filterPlaceholder="Buscar emisor..."
+          emptyFilterMessage="No se encontraron emisores"
+          appendTo="body"
           (onChange)="onFilterChange()">
         </p-dropdown>
       </div>

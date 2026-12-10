@@ -143,6 +143,7 @@ Route::get('reportes/vencimientos-semanales/detalle', [VencimientosSemanalesCont
 
 // Rutas de Reportes de Patrimonio Consolidado (temporalmente sin autenticación para pruebas)
 Route::get('reportes/patrimonio/consolidado', [PatrimonioController::class, 'getPatrimonioConsolidado']);
+Route::get('reportes/patrimonio/consolidado/detalle', [PatrimonioController::class, 'getDetalleComponente']);
 Route::get('reportes/patrimonio/consolidado/exportar/excel', [PatrimonioController::class, 'exportarExcel']);
 Route::get('reportes/patrimonio/consolidado/exportar/pdf', [PatrimonioController::class, 'exportarPDF']);
 

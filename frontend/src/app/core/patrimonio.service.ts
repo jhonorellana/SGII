@@ -7,6 +7,18 @@ export interface PatrimonioItem {
   valor: number;
 }
 
+export interface PatrimonioDetalleResponse {
+  success: boolean;
+  data: {
+    componente: string;
+    tipo_vista: 'renta_fija_amort' | 'capital_bonos' | 'bonos_proximo' | 'notas_credito' | 'intereses' | 'acciones_costo' | 'dividendos' | 'plusvalia' | 'corriente';
+    total: number;
+    resumen: any;
+    filas: any[];
+    filas_mes?: any[];
+  };
+}
+
 export interface PatrimonioResponse {
   success: boolean;
   data: {
@@ -123,6 +135,30 @@ export class PatrimonioService {
 
     return this.http.get(
       `${this.apiUrl}/reportes/patrimonio/consolidado/exportar/pdf?${queryParams.toString()}`
+    );
+  }
+getDetalleComponente(params: {
+    componente: string;
+    fecha_inicio: string;
+    fecha_fin: string;
+    id_grupo_familiar?: number | null;
+    id_propietario?: number | null;
+  }): Observable<PatrimonioDetalleResponse> {
+    const queryParams = new URLSearchParams();
+    queryParams.append('componente', params.componente);
+    queryParams.append('fecha_inicio', params.fecha_inicio);
+    queryParams.append('fecha_fin', params.fecha_fin);
+
+    if (params.id_grupo_familiar) {
+      queryParams.append('id_grupo_familiar', params.id_grupo_familiar.toString());
+    }
+
+    if (params.id_propietario) {
+      queryParams.append('id_propietario', params.id_propietario.toString());
+    }
+
+    return this.http.get<PatrimonioDetalleResponse>(
+      `${this.apiUrl}/reportes/patrimonio/consolidado/detalle?${queryParams.toString()}`
     );
   }
 }

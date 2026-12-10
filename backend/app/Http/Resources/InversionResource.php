@@ -65,6 +65,7 @@ class InversionResource extends JsonResource
             ] : null,
             'instrumento' => $this->instrumento ? [
                 'id_instrumento' => $this->instrumento->id_instrumento,
+                'id_emisor' => $this->instrumento->id_emisor,
                 'id_tipo_inversion' => $this->instrumento->id_tipo_inversion,
                 'nombre' => $this->instrumento->nombre,
                 'codigo_titulo' => $this->instrumento->codigo_titulo,

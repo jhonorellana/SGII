@@ -360,3 +360,132 @@
   font-size: 11px !important;
   font-weight: 700 !important;
 }
+
+/* Interactividad en leyenda y tarjetas KPI */
+.leyenda-clickable {
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.leyenda-clickable:hover {
+  background-color: #f0fdf4 !important;
+  border-color: #bbf7d0 !important;
+}
+
+.leyenda-chevron {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  transition: transform 0.18s ease, color 0.18s ease;
+}
+
+.leyenda-clickable:hover .leyenda-chevron {
+  color: #047857;
+  transform: translateX(2px);
+}
+
+.kpi-card-clickable {
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.kpi-card-clickable:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Modal Drill-Down Adaptable */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.drilldown-summary-grid {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.drilldown-summary-grid.grid-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.drilldown-summary-grid.grid-cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+  .drilldown-summary-grid.grid-cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .drilldown-summary-grid.grid-cols-3,
+  .drilldown-summary-grid.grid-cols-4 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.drilldown-kpi {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.65rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.drilldown-kpi-highlight {
+  background-color: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.drilldown-kpi-label {
+  font-size: 0.69rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #64748b;
+}
+
+.drilldown-kpi-value {
+  font-size: 1.15rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+
+.drilldown-table-wrap {
+  max-height: 410px;
+  overflow-y: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.drilldown-table thead th {
+  background-color: #f8fafc;
+  color: #475569;
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  border-bottom: 1px solid #cbd5e1;
+  padding: 0.55rem 0.65rem;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.drilldown-table tbody td {
+  font-size: 0.83rem;
+  padding: 0.48rem 0.65rem;
+  border-color: #f1f5f9;
+}
+
+.drilldown-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  background-color: #f8fafc;
+  border-top: 2px solid #cbd5e1;
+  font-size: 0.85rem;
+  padding: 0.55rem 0.65rem;
+  z-index: 2;
+}

@@ -1,5 +1,5 @@
 import { Component, OnInit, OnDestroy, ViewChild, ElementRef } from '@angular/core';
-import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -9,7 +9,8 @@ import { CalendarModule } from 'primeng/calendar';
 import { ToastModule } from 'primeng/toast';
 import { ChartModule } from 'primeng/chart';
 import { InputSwitchModule } from 'primeng/inputswitch';
-import { PatrimonioService, PatrimonioItem } from '../../../core/patrimonio.service';
+import { DialogModule } from 'primeng/dialog';
+import { PatrimonioService, PatrimonioItem, PatrimonioDetalleResponse } from '../../../core/patrimonio.service';
 import { GrupoFamiliarService } from '../../../core/grupo-familiar.service';
 import { PersonaService } from '../../../core/persona.service';
 import { AuthService } from '../../../core/auth.service';
@@ -27,13 +28,15 @@ import { Subscription } from 'rxjs';
   imports: [
     CommonModule,
     ReactiveFormsModule,
+    FormsModule,
     ToastModule,
     ButtonModule,
     DropdownModule,
     ProgressSpinnerModule,
     CalendarModule,
     ChartModule,
-    InputSwitchModule
+    InputSwitchModule,
+    DialogModule
   ],
   providers: [MessageService],
   templateUrl: './patrimonio-consolidado.component.html',
@@ -112,6 +115,14 @@ export class PatrimonioConsolidadoComponent implements OnInit {
 
   // Leyenda de colores
   leyendaColores: { color: string; label: string; valor: number; porcentaje: string }[] = [];
+
+  // Estado del Modal Drill-Down de Componentes
+  displayDetalleDialog = false;
+  loadingDetalle = false;
+  detalleComponenteTitulo = '';
+  detalleData: PatrimonioDetalleResponse['data'] | null = null;
+  detalleSearchQuery = '';
+  interesesViewMode: 'inversion' | 'mes' = 'inversion';
 
   private layoutSubscription: Subscription | null = null;
 
@@ -602,6 +613,11 @@ export class PatrimonioConsolidadoComponent implements OnInit {
     this.chartOptions = {
       responsive: true,
       maintainAspectRatio: false,
+      onHover: (event: any, elements: any[]) => {
+        if (event?.native?.target) {
+          event.native.target.style.cursor = elements?.length ? 'pointer' : 'default';
+        }
+      },
       plugins: {
         legend: {
           display: false // Ocultamos la leyenda del gráfico porque tenemos una personalizada
@@ -611,9 +627,10 @@ export class PatrimonioConsolidadoComponent implements OnInit {
             label: function(context: any) {
               const label = context.label || '';
               const value = context.raw || 0;
-              const percentage = ((value / total) * 100).toFixed(1);
+              const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
               return `${label}: ${new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP' }).format(value)} (${percentage}%)`;
-            }
+            },
+            afterLabel: () => ' (Clic para ver detalle)'
           }
         },
         datalabels: {
@@ -628,8 +645,110 @@ export class PatrimonioConsolidadoComponent implements OnInit {
       color: coloresFinancieros[index % coloresFinancieros.length],
       label: item.detalle,
       valor: item.valor,
-      porcentaje: ((item.valor / total) * 100).toFixed(1)
+      porcentaje: total > 0 ? ((item.valor / total) * 100).toFixed(1) : '0.0'
     }));
+  }
+
+  onChartSelect(event: any): void {
+    const idx = event?.element?.index;
+    if (idx === undefined || idx === null || !this.chartData?.labels?.[idx]) {
+      return;
+    }
+    const label = String(this.chartData.labels[idx]);
+    this.abrirDetalleComponente(label);
+  }
+
+  abrirDetalleComponente(componenteLabel: string): void {
+    if (!componenteLabel || componenteLabel === 'TOTAL') return;
+
+    this.detalleComponenteTitulo = `Detalle de ${componenteLabel}`;
+    this.displayDetalleDialog = true;
+    this.loadingDetalle = true;
+    this.detalleData = null;
+    this.detalleSearchQuery = '';
+    this.interesesViewMode = 'inversion';
+
+    const params = {
+      componente: componenteLabel,
+      fecha_inicio: this.formatDate(this.reporteForm.get('fecha_inicio')?.value),
+      fecha_fin: this.formatDate(this.reporteForm.get('fecha_fin')?.value),
+      id_grupo_familiar: this.reporteForm.get('id_grupo_familiar')?.value,
+      id_propietario: this.reporteForm.get('id_propietario')?.value
+    };
+
+    this.patrimonioService.getDetalleComponente(params).subscribe({
+      next: (res) => {
+        this.loadingDetalle = false;
+        if (res.success && res.data) {
+          this.detalleData = res.data;
+        } else {
+          this.messageService.add({
+            severity: 'warn',
+            summary: 'Atención',
+            detail: 'No se pudo obtener el detalle del componente.'
+          });
+        }
+      },
+      error: (err) => {
+        this.loadingDetalle = false;
+        console.error('Error cargando detalle de patrimonio:', err);
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Error',
+          detail: err.error?.message || 'Error al consultar el detalle del componente'
+        });
+      }
+    });
+  }
+
+  get filteredDetalleFilas(): any[] {
+    if (!this.detalleData) return [];
+    const base = (this.detalleData.tipo_vista === 'intereses' && this.interesesViewMode === 'mes')
+      ? (this.detalleData.filas_mes || [])
+      : (this.detalleData.filas || []);
+
+    const q = this.detalleSearchQuery.trim().toLowerCase();
+    if (!q) return base;
+
+    return base.filter(row => {
+      const searchable = [
+        row.id_inversion,
+        row.id_amortizacion,
+        row.id_otro_valor,
+        row.propietario,
+        row.instrumento,
+        row.emisor,
+        row.tipo_inversion,
+        row.tipo_operacion,
+        row.tipo_valor,
+        row.descripcion,
+        row.liquidacion,
+        row.mes,
+        row.fecha_pago,
+        row.fecha_operacion
+      ].filter(v => v !== undefined && v !== null).join(' ').toLowerCase();
+      return searchable.includes(q);
+    });
+  }
+
+  formatRate(value: number | null | undefined): string {
+    if (value === null || value === undefined || isNaN(Number(value)) || Number(value) === 0) return '-';
+    return Number(value).toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 3
+    }) + '%';
+  }
+
+  formatQuantity(value: number | null | undefined): string {
+    if (value === null || value === undefined || isNaN(Number(value))) return '0';
+    return Number(value).toLocaleString('en-US', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 4
+    });
+  }
+
+  sumField(rows: any[], field: string): number {
+    return (rows || []).reduce((acc, r) => acc + (Number(r?.[field]) || 0), 0);
   }
 
   ngOnDestroy(): void {

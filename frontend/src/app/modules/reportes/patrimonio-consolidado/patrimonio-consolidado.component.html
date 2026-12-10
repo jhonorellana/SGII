@@ -151,9 +151,10 @@
             <div class="col-xl-5 col-lg-5 col-md-9 mb-1">
               <div class="card chart-card h-100">
                 <div class="card-body py-2">
-                  <h6 class="card-title text-center mb-2 fw-bold">Distribución del Patrimonio</h6>
+                  <h6 class="card-title text-center mb-1 fw-bold">Distribución del Patrimonio</h6>
+                  <div class="text-center text-muted mb-1" style="font-size: 11px;">Clic en cualquier sector o componente para ver detalle</div>
                   <div class="chart-container">
-                    <p-chart type="doughnut" [data]="chartData" [options]="chartOptions"></p-chart>
+                    <p-chart type="doughnut" [data]="chartData" [options]="chartOptions" (onDataSelect)="onChartSelect($event)"></p-chart>
                     <!-- Texto central del donut -->
                     <div *ngIf="total > 0" class="chart-center-text">
                       <small class="text-muted d-block">PATRIMONIO TOTAL</small>
@@ -170,13 +171,17 @@
                 <div class="card-body py-2">
                   <h6 class="card-title text-center mb-2 fw-bold">Componentes Patrimonio</h6>
                   <div class="leyenda-container">
-                    <div *ngFor="let item of leyendaColores" class="leyenda-item">
+                    <div *ngFor="let item of leyendaColores" class="leyenda-item"
+                         [class.leyenda-clickable]="item.valor !== 0"
+                         (click)="item.valor !== 0 && abrirDetalleComponente(item.label)"
+                         [title]="item.valor !== 0 ? ('Clic para ver detalle de ' + item.label) : ''">
                       <div class="leyenda-color" [style.backgroundColor]="item.color"></div>
                       <div class="leyenda-info">
                         <div class="leyenda-label">{{ item.label }}</div>
                         <div class="leyenda-stats">
                           <span class="leyenda-valor">{{ formatCurrency(item.valor) }}</span>
                           <span class="leyenda-porcentaje">{{ item.porcentaje }}</span>
+                          <i *ngIf="item.valor !== 0" class="pi pi-angle-right leyenda-chevron"></i>
                         </div>
                       </div>
                     </div>
@@ -215,7 +220,11 @@
           </div>
 
           <div class="col">
-            <div class="card h-100 border-0 shadow-sm rounded-3" style="background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border-left: 4px solid #16a34a !important;">
+            <div class="card h-100 border-0 shadow-sm rounded-3"
+                 [class.kpi-card-clickable]="dividendosTotal > 0"
+                 (click)="dividendosTotal > 0 && abrirDetalleComponente('Dividendos en Acciones')"
+                 [title]="dividendosTotal > 0 ? 'Clic para ver detalle de Dividendos en Acciones' : ''"
+                 style="background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border-left: 4px solid #16a34a !important;">
               <div class="card-body d-flex align-items-center justify-content-between p-3">
                 <div>
                   <small class="text-uppercase fw-semibold d-block text-truncate" title="Dividendos en Acciones" style="font-size: 0.68rem; letter-spacing: 0.5px; color: #15803d;">Dividendos en Acciones</small>
@@ -229,7 +238,11 @@
           </div>
 
           <div class="col">
-            <div class="card h-100 border-0 shadow-sm rounded-3" style="background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border-left: 4px solid #2563eb !important;">
+            <div class="card h-100 border-0 shadow-sm rounded-3"
+                 [class.kpi-card-clickable]="plusvaliaTotal > 0"
+                 (click)="plusvaliaTotal > 0 && abrirDetalleComponente('Plusvalía Acciones')"
+                 [title]="plusvaliaTotal > 0 ? 'Clic para ver detalle de Plusvalía Acciones' : ''"
+                 style="background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border-left: 4px solid #2563eb !important;">
               <div class="card-body d-flex align-items-center justify-content-between p-3">
                 <div>
                   <small class="text-uppercase fw-semibold d-block text-truncate" title="Plusvalía Acciones" style="font-size: 0.68rem; letter-spacing: 0.5px; color: #1d4ed8;">Plusvalía Acciones</small>
@@ -284,3 +297,561 @@
 </div>
 
 <p-toast></p-toast>
+
+<!-- Modal Adaptable de Detalle de Componente de Patrimonio -->
+<p-dialog [(visible)]="displayDetalleDialog"
+          [header]="detalleComponenteTitulo"
+          [modal]="true"
+          [closable]="true"
+          [dismissableMask]="true"
+          [draggable]="false"
+          [resizable]="false"
+          [style]="{ width: '88vw', maxWidth: '1120px' }"
+          styleClass="app-custom-modal"
+          appendTo="body">
+
+  <!-- Cargando -->
+  <div *ngIf="loadingDetalle" class="text-center py-5">
+    <p-progressSpinner [style]="{ width: '42px', height: '42px' }"></p-progressSpinner>
+    <p class="mt-2 text-muted small mb-0">Consultando desglose exacto del componente...</p>
+  </div>
+
+  <!-- Contenido dinámico por tipo_vista -->
+  <div *ngIf="!loadingDetalle && detalleData" class="d-flex flex-column gap-3">
+
+    <!-- 1. KPIs superiores adaptados según tipo_vista -->
+    <div class="drilldown-summary-grid" [ngClass]="{
+      'grid-cols-3': detalleData.tipo_vista !== 'capital_bonos' && detalleData.tipo_vista !== 'plusvalia',
+      'grid-cols-4': detalleData.tipo_vista === 'capital_bonos' || detalleData.tipo_vista === 'plusvalia'
+    }">
+      <!-- KPIs: Renta Fija Amortización / Notas Crédito -->
+      <ng-container *ngIf="detalleData.tipo_vista === 'renta_fija_amort' || detalleData.tipo_vista === 'notas_credito'">
+        <div class="drilldown-kpi">
+          <span class="drilldown-kpi-label">Inversiones Activas</span>
+          <span class="drilldown-kpi-value text-dark">{{ detalleData.resumen?.cantidad || 0 }}</span>
+        </div>
+        <div class="drilldown-kpi">
+          <span class="drilldown-kpi-label">Valor Nominal Total</span>
+          <span class="drilldown-kpi-value text-dark">{{ formatCurrency(detalleData.resumen?.valor_nominal_total || 0) }}</span>
+        </div>
+        <div class="drilldown-kpi drilldown-kpi-highlight">
+          <span class="drilldown-kpi-label text-success">Capital en Patrimonio</span>
+          <span class="drilldown-kpi-value text-success">{{ formatCurrency(detalleData.total) }}</span>
+        </div>
+      </ng-container>
+
+      <!-- KPIs: Capital Bonos -->
+      <ng-container *ngIf="detalleData.tipo_vista === 'capital_bonos'">
+        <div class="drilldown-kpi">
+          <span class="drilldown-kpi-label">Bonos Vigentes</span>
+          <span class="drilldown-kpi-value text-dark">{{ detalleData.resumen?.cantidad || 0 }}</span>
+        </div>
+        <div class="drilldown-kpi">
+          <span class="drilldown-kpi-label">Capital Invertido Bruto</span>
+          <span class="drilldown-kpi-value text-dark">{{ formatCurrency(detalleData.resumen?.capital_bruto || 0) }}</span>
+        </div>
+        <div class="drilldown-kpi">
+          <span class="drilldown-kpi-label">Menos Venc. Próximo (12M)</span>
+          <span class="drilldown-kpi-value text-warning-emphasis">- {{ formatCurrency(detalleData.resumen?.deduccion_proximo || 0) }}</span>
+        </div>
+        <div class="drilldown-kpi drilldown-kpi-highlight">
+          <span class="drilldown-kpi-label text-success">Capital Bonos Neto</span>
+          <span class="drilldown-kpi-value text-success">{{ formatCurrency(detalleData.total) }}</span>
+        </div>
+      </ng-container>
+
+      <!-- KPIs: Bonos Vencimiento Próximo -->
+      <ng-container *ngIf="detalleData.tipo_vista === 'bonos_proximo'">
+        <div class="drilldown-kpi">
+          <span class="drilldown-kpi-label">Cuotas con Retorno de Capital</span>
+          <span class="drilldown-kpi-value text-dark">{{ detalleData.resumen?.cantidad || 0 }}</span>
+        </div>
+        <div class="drilldown-kpi">
+          <span class="drilldown-kpi-label">Horizonte</span>
+          <span class="drilldown-kpi-value text-dark" style="font-size: 0.95rem;">Próximos 12 meses</span>
+        </div>
+        <div class="drilldown-kpi drilldown-kpi-highlight">
+          <span class="drilldown-kpi-label text-success">Total Capital Próximo</span>
+          <span class="drilldown-kpi-value text-success">{{ formatCurrency(detalleData.total) }}</span>
+        </div>
+      </ng-container>
+
+      <!-- KPIs: Intereses Esperados -->
+      <ng-container *ngIf="detalleData.tipo_vista === 'intereses'">
+        <div class="drilldown-kpi">
+          <span class="drilldown-kpi-label">Inversiones / Cuotas</span>
+          <span class="drilldown-kpi-value text-dark">{{ detalleData.resumen?.cantidad_inversiones || 0 }} <small class="text-muted fw-normal fs-6">({{ detalleData.resumen?.cantidad_cuotas || 0 }} cuotas)</small></span>
+        </div>
+        <div class="drilldown-kpi">
+          <span class="drilldown-kpi-label">Período Proyectado</span>
+          <span class="drilldown-kpi-value text-dark" style="font-size: 0.95rem;">{{ detalleData.resumen?.periodo }}</span>
+        </div>
+        <div class="drilldown-kpi drilldown-kpi-highlight">
+          <span class="drilldown-kpi-label text-success">Total Intereses Esperados</span>
+          <span class="drilldown-kpi-value text-success">{{ formatCurrency(detalleData.total) }}</span>
+        </div>
+      </ng-container>
+
+      <!-- KPIs: Acciones Sin Interés -->
+      <ng-container *ngIf="detalleData.tipo_vista === 'acciones_costo'">
+        <div class="drilldown-kpi">
+          <span class="drilldown-kpi-label">Posiciones Vigentes</span>
+          <span class="drilldown-kpi-value text-dark">{{ detalleData.resumen?.cantidad || 0 }}</span>
+        </div>
+        <div class="drilldown-kpi">
+          <span class="drilldown-kpi-label">Método de Valoración</span>
+          <span class="drilldown-kpi-value text-dark" style="font-size: 0.95rem;">Costo Promedio Ponderado</span>
+        </div>
+        <div class="drilldown-kpi drilldown-kpi-highlight">
+          <span class="drilldown-kpi-label text-success">Costo Total Invertido</span>
+          <span class="drilldown-kpi-value text-success">{{ formatCurrency(detalleData.total) }}</span>
+        </div>
+      </ng-container>
+
+      <!-- KPIs: Dividendos en Acciones -->
+      <ng-container *ngIf="detalleData.tipo_vista === 'dividendos'">
+        <div class="drilldown-kpi">
+          <span class="drilldown-kpi-label">Operaciones Registradas</span>
+          <span class="drilldown-kpi-value text-dark">{{ detalleData.resumen?.cantidad || 0 }}</span>
+        </div>
+        <div class="drilldown-kpi">
+          <span class="drilldown-kpi-label">Origen</span>
+          <span class="drilldown-kpi-value text-dark" style="font-size: 0.95rem;">Dividendos y Ajustes Positivos</span>
+        </div>
+        <div class="drilldown-kpi drilldown-kpi-highlight">
+          <span class="drilldown-kpi-label text-success">Total Dividendos</span>
+          <span class="drilldown-kpi-value text-success">{{ formatCurrency(detalleData.total) }}</span>
+        </div>
+      </ng-container>
+
+      <!-- KPIs: Plusvalía Acciones -->
+      <ng-container *ngIf="detalleData.tipo_vista === 'plusvalia'">
+        <div class="drilldown-kpi">
+          <span class="drilldown-kpi-label">Valor de Mercado</span>
+          <span class="drilldown-kpi-value text-dark">{{ formatCurrency(detalleData.resumen?.valor_mercado_total || 0) }}</span>
+        </div>
+        <div class="drilldown-kpi">
+          <span class="drilldown-kpi-label">Costo Invertido</span>
+          <span class="drilldown-kpi-value text-dark">{{ formatCurrency(detalleData.resumen?.costo_total || 0) }}</span>
+        </div>
+        <div class="drilldown-kpi">
+          <span class="drilldown-kpi-label">Dividendos Separados (-)</span>
+          <span class="drilldown-kpi-value text-secondary">{{ formatCurrency(detalleData.resumen?.dividendos_deducidos || 0) }}</span>
+        </div>
+        <div class="drilldown-kpi drilldown-kpi-highlight">
+          <span class="drilldown-kpi-label text-success">Plusvalía Neta</span>
+          <span class="drilldown-kpi-value text-success">{{ formatCurrency(detalleData.total) }}</span>
+        </div>
+      </ng-container>
+
+      <!-- KPIs: Total Corriente (Otros Fondos / Liquidez y Deudas) -->
+      <ng-container *ngIf="detalleData.tipo_vista === 'corriente'">
+        <div class="drilldown-kpi">
+          <span class="drilldown-kpi-label">Fondos / Saldos Positivos</span>
+          <span class="drilldown-kpi-value text-success">+ {{ formatCurrency(detalleData.resumen?.total_positivos || 0) }}</span>
+        </div>
+        <div class="drilldown-kpi">
+          <span class="drilldown-kpi-label">Deudas / Compromisos</span>
+          <span class="drilldown-kpi-value text-danger">{{ formatCurrency(detalleData.resumen?.total_negativos || 0) }}</span>
+        </div>
+        <div class="drilldown-kpi drilldown-kpi-highlight">
+          <span class="drilldown-kpi-label text-success">Saldo Corriente Neto ({{ detalleData.resumen?.cantidad || 0 }} rubros)</span>
+          <span class="drilldown-kpi-value text-success">{{ formatCurrency(detalleData.total) }}</span>
+        </div>
+      </ng-container>
+    </div>
+
+    <!-- 2. Barra de herramientas del modal: buscador + selector de vista (para Intereses) -->
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div class="input-group input-group-sm" style="max-width: 340px;">
+        <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+        <input type="text" class="form-control border-start-0"
+               [(ngModel)]="detalleSearchQuery"
+               placeholder="Filtrar por propietario, instrumento, cuenta...">
+      </div>
+
+      <div *ngIf="detalleData.tipo_vista === 'intereses'" class="btn-group btn-group-sm">
+        <button type="button" class="btn" [ngClass]="interesesViewMode === 'inversion' ? 'btn-success' : 'btn-outline-secondary'"
+                (click)="interesesViewMode = 'inversion'">
+          <i class="bi bi-briefcase me-1"></i>Por Inversión ({{ detalleData.filas.length }})
+        </button>
+        <button type="button" class="btn" [ngClass]="interesesViewMode === 'mes' ? 'btn-success' : 'btn-outline-secondary'"
+                (click)="interesesViewMode = 'mes'">
+          <i class="bi bi-calendar3 me-1"></i>Por Mes ({{ detalleData.filas_mes?.length || 0 }})
+        </button>
+      </div>
+    </div>
+
+    <!-- 3. Tabla Adaptable según tipo_vista -->
+    <div class="drilldown-table-wrap">
+
+      <!-- TABLA A: Renta Fija por Amortización -->
+      <table *ngIf="detalleData.tipo_vista === 'renta_fija_amort'" class="table table-sm table-hover align-middle mb-0 drilldown-table">
+        <thead class="sticky-top">
+          <tr>
+            <th style="width: 68px;">ID</th>
+            <th>Propietario</th>
+            <th>Instrumento / Emisor</th>
+            <th class="text-end">Tasa</th>
+            <th class="text-end">Rend.</th>
+            <th class="text-center">Cuotas Pend.</th>
+            <th class="text-center">Vencimiento</th>
+            <th class="text-end">Nominal</th>
+            <th class="text-end">Capital Vigente</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of filteredDetalleFilas">
+            <td class="fw-bold text-secondary tabular-nums">#{{ r.id_inversion }}</td>
+            <td class="fw-semibold text-dark text-nowrap">{{ r.propietario }}</td>
+            <td>
+              <div class="fw-semibold text-dark">{{ r.instrumento }}</div>
+              <div class="text-muted small">{{ r.emisor }}<span *ngIf="r.liquidacion"> &bull; Liq. {{ r.liquidacion }}</span></div>
+            </td>
+            <td class="text-end fw-semibold text-success tabular-nums">{{ formatRate(r.tasa) }}</td>
+            <td class="text-end text-secondary tabular-nums">{{ formatRate(r.rendimiento) }}</td>
+            <td class="text-center tabular-nums"><span class="badge bg-light text-dark border">{{ r.cuotas_pendientes }}</span></td>
+            <td class="text-center text-nowrap tabular-nums">{{ r.fecha_vencimiento }}</td>
+            <td class="text-end text-muted tabular-nums">{{ formatCurrency(r.valor_nominal) }}</td>
+            <td class="text-end fw-bold text-dark tabular-nums">{{ formatCurrency(r.capital_vigente) }}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="7" class="text-end fw-bold text-secondary text-uppercase small">Totales ({{ filteredDetalleFilas.length }}):</td>
+            <td class="text-end fw-bold text-dark tabular-nums">{{ formatCurrency(sumField(filteredDetalleFilas, 'valor_nominal')) }}</td>
+            <td class="text-end fw-bold text-success tabular-nums">{{ formatCurrency(sumField(filteredDetalleFilas, 'capital_vigente')) }}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <!-- TABLA B: Capital Bonos -->
+      <table *ngIf="detalleData.tipo_vista === 'capital_bonos'" class="table table-sm table-hover align-middle mb-0 drilldown-table">
+        <thead class="sticky-top">
+          <tr>
+            <th style="width: 68px;">ID</th>
+            <th>Propietario</th>
+            <th>Instrumento</th>
+            <th class="text-end">Tasa</th>
+            <th class="text-end">Rend.</th>
+            <th class="text-center">Vencimiento</th>
+            <th class="text-end">Capital Invertido</th>
+            <th class="text-end">Menos Venc. Próx.</th>
+            <th class="text-end">Capital Neto</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of filteredDetalleFilas">
+            <td class="fw-bold text-secondary tabular-nums">#{{ r.id_inversion }}</td>
+            <td class="fw-semibold text-dark text-nowrap">{{ r.propietario }}</td>
+            <td>
+              <div class="fw-semibold text-dark">{{ r.instrumento }}</div>
+              <div class="text-muted small">Compra: {{ r.fecha_compra }}<span *ngIf="r.liquidacion"> &bull; Liq. {{ r.liquidacion }}</span></div>
+            </td>
+            <td class="text-end fw-semibold text-success tabular-nums">{{ formatRate(r.tasa) }}</td>
+            <td class="text-end text-secondary tabular-nums">{{ formatRate(r.rendimiento) }}</td>
+            <td class="text-center text-nowrap tabular-nums">{{ r.fecha_vencimiento }}</td>
+            <td class="text-end text-muted tabular-nums">{{ formatCurrency(r.capital_invertido) }}</td>
+            <td class="text-end tabular-nums" [class.text-warning-emphasis]="r.deduccion_proximo > 0" [class.fw-semibold]="r.deduccion_proximo > 0" [class.text-muted]="r.deduccion_proximo === 0">
+              {{ r.deduccion_proximo > 0 ? ('- ' + formatCurrency(r.deduccion_proximo)) : '-' }}
+            </td>
+            <td class="text-end fw-bold text-dark tabular-nums">{{ formatCurrency(r.capital_neto) }}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="6" class="text-end fw-bold text-secondary text-uppercase small">Totales ({{ filteredDetalleFilas.length }}):</td>
+            <td class="text-end fw-bold text-dark tabular-nums">{{ formatCurrency(sumField(filteredDetalleFilas, 'capital_invertido')) }}</td>
+            <td class="text-end fw-bold text-warning-emphasis tabular-nums">- {{ formatCurrency(sumField(filteredDetalleFilas, 'deduccion_proximo')) }}</td>
+            <td class="text-end fw-bold text-success tabular-nums">{{ formatCurrency(sumField(filteredDetalleFilas, 'capital_neto')) }}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <!-- TABLA C: Bonos Vencimiento Próximo -->
+      <table *ngIf="detalleData.tipo_vista === 'bonos_proximo'" class="table table-sm table-hover align-middle mb-0 drilldown-table">
+        <thead class="sticky-top">
+          <tr>
+            <th>Inv. / Amort.</th>
+            <th>Propietario</th>
+            <th>Instrumento</th>
+            <th class="text-center">Cuota #</th>
+            <th class="text-center">Fecha Pago</th>
+            <th class="text-end">Capital a Recibir</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of filteredDetalleFilas">
+            <td class="fw-bold text-secondary tabular-nums">#{{ r.id_inversion }} <span class="text-muted fw-normal">/ Am. {{ r.id_amortizacion }}</span></td>
+            <td class="fw-semibold text-dark text-nowrap">{{ r.propietario }}</td>
+            <td>
+              <div class="fw-semibold text-dark">{{ r.instrumento }}</div>
+              <div class="text-muted small" *ngIf="r.liquidacion">Liq. {{ r.liquidacion }}</div>
+            </td>
+            <td class="text-center tabular-nums">{{ r.numero_cuota || '-' }}</td>
+            <td class="text-center fw-semibold text-dark text-nowrap tabular-nums">{{ r.fecha_pago }}</td>
+            <td class="text-end fw-bold text-success tabular-nums">{{ formatCurrency(r.capital) }}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="5" class="text-end fw-bold text-secondary text-uppercase small">Total Capital Próximo ({{ filteredDetalleFilas.length }}):</td>
+            <td class="text-end fw-bold text-success tabular-nums">{{ formatCurrency(sumField(filteredDetalleFilas, 'capital')) }}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <!-- TABLA D: Notas de Crédito -->
+      <table *ngIf="detalleData.tipo_vista === 'notas_credito'" class="table table-sm table-hover align-middle mb-0 drilldown-table">
+        <thead class="sticky-top">
+          <tr>
+            <th>ID</th>
+            <th>Propietario</th>
+            <th>Instrumento</th>
+            <th class="text-center">Compra</th>
+            <th class="text-end">Nominal</th>
+            <th class="text-end">Capital Invertido</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of filteredDetalleFilas">
+            <td class="fw-bold text-secondary tabular-nums">#{{ r.id_inversion }}</td>
+            <td class="fw-semibold text-dark">{{ r.propietario }}</td>
+            <td>{{ r.instrumento }} <span class="text-muted small" *ngIf="r.liquidacion">&bull; Liq. {{ r.liquidacion }}</span></td>
+            <td class="text-center tabular-nums">{{ r.fecha_compra }}</td>
+            <td class="text-end text-muted tabular-nums">{{ formatCurrency(r.valor_nominal) }}</td>
+            <td class="text-end fw-bold text-dark tabular-nums">{{ formatCurrency(r.capital_invertido) }}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="4" class="text-end fw-bold text-secondary text-uppercase small">Totales ({{ filteredDetalleFilas.length }}):</td>
+            <td class="text-end fw-bold text-dark tabular-nums">{{ formatCurrency(sumField(filteredDetalleFilas, 'valor_nominal')) }}</td>
+            <td class="text-end fw-bold text-success tabular-nums">{{ formatCurrency(sumField(filteredDetalleFilas, 'capital_invertido')) }}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <!-- TABLA E1: Intereses Esperados (Por Inversión) -->
+      <table *ngIf="detalleData.tipo_vista === 'intereses' && interesesViewMode === 'inversion'" class="table table-sm table-hover align-middle mb-0 drilldown-table">
+        <thead class="sticky-top">
+          <tr>
+            <th style="width: 68px;">ID</th>
+            <th>Propietario</th>
+            <th>Instrumento / Emisor</th>
+            <th>Tipo</th>
+            <th class="text-center">Cuotas</th>
+            <th class="text-center">Próx. Pago</th>
+            <th class="text-end">Interés Esperado</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of filteredDetalleFilas">
+            <td class="fw-bold text-secondary tabular-nums">#{{ r.id_inversion }}</td>
+            <td class="fw-semibold text-dark text-nowrap">{{ r.propietario }}</td>
+            <td>
+              <div class="fw-semibold text-dark">{{ r.instrumento }}</div>
+              <div class="text-muted small">{{ r.emisor }}</div>
+            </td>
+            <td class="text-nowrap"><span class="badge bg-light text-secondary border fw-normal">{{ r.tipo_inversion }}</span></td>
+            <td class="text-center tabular-nums"><span class="badge bg-light text-dark border">{{ r.cuotas_periodo }}</span></td>
+            <td class="text-center text-nowrap text-muted tabular-nums">{{ r.proximo_pago }}</td>
+            <td class="text-end fw-bold text-success tabular-nums">{{ formatCurrency(r.interes_esperado) }}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="4" class="text-end fw-bold text-secondary text-uppercase small">Totales ({{ filteredDetalleFilas.length }} inversiones):</td>
+            <td class="text-center fw-bold text-dark tabular-nums">{{ sumField(filteredDetalleFilas, 'cuotas_periodo') }}</td>
+            <td></td>
+            <td class="text-end fw-bold text-success tabular-nums">{{ formatCurrency(sumField(filteredDetalleFilas, 'interes_esperado')) }}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <!-- TABLA E2: Intereses Esperados (Por Mes) -->
+      <table *ngIf="detalleData.tipo_vista === 'intereses' && interesesViewMode === 'mes'" class="table table-sm table-hover align-middle mb-0 drilldown-table">
+        <thead class="sticky-top">
+          <tr>
+            <th>Mes</th>
+            <th class="text-center">Inversiones</th>
+            <th class="text-center">Cuotas Programadas</th>
+            <th class="text-end">Interés Mensual Esperado</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of filteredDetalleFilas">
+            <td class="fw-bold text-dark tabular-nums"><i class="bi bi-calendar-event text-success me-1.5"></i>{{ r.mes }}</td>
+            <td class="text-center tabular-nums">{{ r.inversiones_mes }}</td>
+            <td class="text-center tabular-nums"><span class="badge bg-light text-dark border">{{ r.cuotas_mes }}</span></td>
+            <td class="text-end fw-bold text-success tabular-nums">{{ formatCurrency(r.interes_mes) }}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="2" class="text-end fw-bold text-secondary text-uppercase small">Totales ({{ filteredDetalleFilas.length }} meses):</td>
+            <td class="text-center fw-bold text-dark tabular-nums">{{ sumField(filteredDetalleFilas, 'cuotas_mes') }}</td>
+            <td class="text-end fw-bold text-success tabular-nums">{{ formatCurrency(sumField(filteredDetalleFilas, 'interes_mes')) }}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <!-- TABLA F: Acciones Sin Interés (Costo) -->
+      <table *ngIf="detalleData.tipo_vista === 'acciones_costo'" class="table table-sm table-hover align-middle mb-0 drilldown-table">
+        <thead class="sticky-top">
+          <tr>
+            <th>Propietario</th>
+            <th>Emisor / Acción</th>
+            <th class="text-end">Cantidad Actual</th>
+            <th class="text-end">Costo Prom. Unit.</th>
+            <th class="text-end">Costo Invertido</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of filteredDetalleFilas">
+            <td class="fw-semibold text-dark text-nowrap">{{ r.propietario }}</td>
+            <td>
+              <div class="fw-semibold text-dark">{{ r.emisor }}</div>
+              <div class="text-muted small">{{ r.instrumento }}</div>
+            </td>
+            <td class="text-end tabular-nums">{{ formatQuantity(r.cantidad) }}</td>
+            <td class="text-end text-muted tabular-nums">{{ formatCurrency(r.costo_promedio) }}</td>
+            <td class="text-end fw-bold text-dark tabular-nums">{{ formatCurrency(r.costo_invertido) }}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="4" class="text-end fw-bold text-secondary text-uppercase small">Costo Total ({{ filteredDetalleFilas.length }} posiciones):</td>
+            <td class="text-end fw-bold text-success tabular-nums">{{ formatCurrency(detalleSearchQuery ? sumField(filteredDetalleFilas, 'costo_invertido') : detalleData.total) }}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <!-- TABLA G: Dividendos en Acciones -->
+      <table *ngIf="detalleData.tipo_vista === 'dividendos'" class="table table-sm table-hover align-middle mb-0 drilldown-table">
+        <thead class="sticky-top">
+          <tr>
+            <th class="text-center">Fecha</th>
+            <th>Propietario</th>
+            <th>Emisor</th>
+            <th>Tipo Operación</th>
+            <th class="text-end">Cantidad</th>
+            <th class="text-end">Valor Neto</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of filteredDetalleFilas">
+            <td class="text-center text-nowrap text-muted tabular-nums">{{ r.fecha_operacion }}</td>
+            <td class="fw-semibold text-dark text-nowrap">{{ r.propietario }}</td>
+            <td class="fw-semibold text-dark">{{ r.emisor }}</td>
+            <td><span class="badge bg-success-subtle text-success border border-success-subtle">{{ r.tipo_operacion }}</span></td>
+            <td class="text-end tabular-nums">{{ formatQuantity(r.cantidad) }}</td>
+            <td class="text-end fw-bold text-success tabular-nums">{{ formatCurrency(r.valor_neto) }}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="5" class="text-end fw-bold text-secondary text-uppercase small">Total Dividendos ({{ filteredDetalleFilas.length }}):</td>
+            <td class="text-end fw-bold text-success tabular-nums">{{ formatCurrency(sumField(filteredDetalleFilas, 'valor_neto')) }}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <!-- TABLA H: Plusvalía Acciones -->
+      <table *ngIf="detalleData.tipo_vista === 'plusvalia'" class="table table-sm table-hover align-middle mb-0 drilldown-table">
+        <thead class="sticky-top">
+          <tr>
+            <th>Propietario</th>
+            <th>Emisor</th>
+            <th class="text-end">Cantidad</th>
+            <th class="text-end">Costo</th>
+            <th class="text-end">Precio Act.</th>
+            <th class="text-end">Val. Mercado</th>
+            <th class="text-end">Div. (-)</th>
+            <th class="text-end">Plusvalía Neta</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of filteredDetalleFilas">
+            <td class="fw-semibold text-dark text-nowrap">{{ r.propietario }}</td>
+            <td>
+              <div class="fw-semibold text-dark">{{ r.emisor }}</div>
+              <div class="text-muted small" *ngIf="r.fecha_precio !== '-'">Precio al {{ r.fecha_precio }}</div>
+            </td>
+            <td class="text-end tabular-nums">{{ formatQuantity(r.cantidad) }}</td>
+            <td class="text-end text-muted tabular-nums">{{ formatCurrency(r.costo_invertido) }}</td>
+            <td class="text-end text-secondary tabular-nums">{{ formatCurrency(r.precio_actual) }}</td>
+            <td class="text-end fw-semibold text-dark tabular-nums">{{ formatCurrency(r.valor_mercado) }}</td>
+            <td class="text-end text-muted tabular-nums">{{ r.dividendos > 0 ? formatCurrency(r.dividendos) : '-' }}</td>
+            <td class="text-end fw-bold tabular-nums" [class.text-success]="r.plusvalia >= 0" [class.text-danger]="r.plusvalia < 0">
+              {{ formatCurrency(r.plusvalia) }}
+            </td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="3" class="text-end fw-bold text-secondary text-uppercase small">Totales ({{ filteredDetalleFilas.length }}):</td>
+            <td class="text-end fw-bold text-dark tabular-nums">{{ formatCurrency(sumField(filteredDetalleFilas, 'costo_invertido')) }}</td>
+            <td></td>
+            <td class="text-end fw-bold text-dark tabular-nums">{{ formatCurrency(sumField(filteredDetalleFilas, 'valor_mercado')) }}</td>
+            <td class="text-end fw-bold text-secondary tabular-nums">{{ formatCurrency(sumField(filteredDetalleFilas, 'dividendos')) }}</td>
+            <td class="text-end fw-bold text-success tabular-nums">{{ formatCurrency(detalleSearchQuery ? sumField(filteredDetalleFilas, 'plusvalia') : detalleData.total) }}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <!-- TABLA I: Total Corriente (Otros Fondos / Liquidez y Deudas) -->
+      <table *ngIf="detalleData.tipo_vista === 'corriente'" class="table table-sm table-hover align-middle mb-0 drilldown-table">
+        <thead class="sticky-top">
+          <tr>
+            <th style="width: 60px;">ID</th>
+            <th>Propietario</th>
+            <th>Cuenta / Fondo / Obligación</th>
+            <th class="text-center">Clasificación</th>
+            <th class="text-center">Actualizado</th>
+            <th class="text-end">Saldo</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of filteredDetalleFilas">
+            <td class="fw-bold text-secondary tabular-nums">#{{ r.id_otro_valor }}</td>
+            <td class="fw-semibold text-dark text-nowrap">{{ r.propietario }}</td>
+            <td class="fw-semibold text-dark">{{ r.descripcion }}</td>
+            <td class="text-center text-nowrap">
+              <span class="badge border" [ngClass]="r.es_positivo ? 'bg-success-subtle text-success border-success-subtle' : 'bg-danger-subtle text-danger border-danger-subtle'">
+                <i class="bi me-1" [ngClass]="r.es_positivo ? 'bi-arrow-up-circle' : 'bi-arrow-down-circle'"></i>
+                {{ r.tipo_valor }}
+              </span>
+            </td>
+            <td class="text-center text-muted text-nowrap tabular-nums">{{ r.fecha_actualizacion }}</td>
+            <td class="text-end fw-bold tabular-nums" [class.text-success]="r.es_positivo" [class.text-danger]="!r.es_positivo">
+              {{ formatCurrency(r.valor) }}
+            </td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="5" class="text-end fw-bold text-secondary text-uppercase small">Saldo Corriente Neto ({{ filteredDetalleFilas.length }} rubros):</td>
+            <td class="text-end fw-bold tabular-nums" [class.text-success]="sumField(filteredDetalleFilas, 'valor') >= 0" [class.text-danger]="sumField(filteredDetalleFilas, 'valor') < 0">
+              {{ formatCurrency(sumField(filteredDetalleFilas, 'valor')) }}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <div *ngIf="filteredDetalleFilas.length === 0" class="text-center py-4 text-muted small">
+        No se encontraron registros con el criterio actual.
+      </div>
+    </div>
+  </div>
+
+  <ng-template pTemplate="footer">
+    <div class="d-flex justify-content-end w-100">
+      <button type="button" class="btn btn-outline-secondary btn-sm px-4 d-flex align-items-center gap-1.5"
+              (click)="displayDetalleDialog = false">
+        <i class="bi bi-x-circle"></i>
+        <span>Cerrar</span>
+      </button>
+    </div>
+  </ng-template>
+</p-dialog>
