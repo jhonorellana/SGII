@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
@@ -16,7 +16,7 @@ import { TooltipModule } from 'primeng/tooltip';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { AccordionModule } from 'primeng/accordion';
 import { ConfirmationService, MessageService } from 'primeng/api';
-import { VentaInversionService, VentaInversion, RegistrarVentaRequest } from '../../../core/venta-inversion.service';
+import { VentaInversionService, VentaInversion, RegistrarVentaRequest, ParsedVentaPdfData } from '../../../core/venta-inversion.service';
 import { InversionService, Inversion } from '../../../core/inversion.service';
 import { AmortizacionService } from '../../../core/amortizacion.service';
 import { CatalogoService } from '../../../core/catalogo.service';
@@ -99,6 +99,15 @@ export class VentaInversionListComponent implements OnInit {
   formError: string = '';
   selectedVenta: VentaInversion | null = null;
   private isCalculating = false;
+
+  // Importación desde PDF de Venta
+  @ViewChild('ventaPdfInput') ventaPdfInput: ElementRef<HTMLInputElement> | undefined;
+  pdfParsing: boolean = false;
+  pdfDragOver: boolean = false;
+  pdfImportError: string = '';
+  pdfParsedData: ParsedVentaPdfData | null = null;
+  pdfWarnings: string[] = [];
+  pdfPosicionAutoSeleccionada: boolean = false;
 
   // Detalle de Inversión (Read-Only)
   displayDetalleInversionDialog: boolean = false;
@@ -362,12 +371,16 @@ export class VentaInversionListComponent implements OnInit {
   confirmarSeleccionPosicion(): void {
     if (this.posicionSeleccionada) {
       this.selectedPosicion = this.posicionSeleccionada;
+      this.pdfPosicionAutoSeleccionada = false;
       this.ventaForm.patchValue({
         id_instrumento: this.posicionSeleccionada.id_instrumento
       });
       this.inversionesAccordionOpen = true;
       this.loadPosicionInfo(this.posicionSeleccionada.id_instrumento, this.posicionSeleccionada.id_propietario);
       this.cerrarSelectorPosicion();
+      if (this.pdfParsedData) {
+        this.evaluarAdvertenciasPdf();
+      }
     }
   }
 
@@ -431,22 +444,27 @@ export class VentaInversionListComponent implements OnInit {
             this.selectedInversion = null;
           }
 
-          const nominalTotal = this.selectedInversion?.valor_nominal || 0;
-
-          // Trigger calculations after loading position info
-          if (this.ventaForm.get('tipo_venta')?.value === 'TOTAL') {
-            this.ventaForm.patchValue({
-              porcentaje_vendido: 100,
-              valor_nominal_vendido: nominalTotal
-            }, { emitEvent: false });
+          // Si existe un PDF de venta cargado, respetar su valor nominal exacto y ajustar TOTAL/PARCIAL
+          if (this.pdfParsedData) {
+            this.aplicarNominalPdfEnInversionActual();
           } else {
-            const pct = this.ventaForm.get('porcentaje_vendido')?.value || 0;
-            const nominalVendido = nominalTotal * (pct / 100);
-            this.ventaForm.patchValue({
-              valor_nominal_vendido: parseFloat(nominalVendido.toFixed(2))
-            }, { emitEvent: false });
+            const nominalTotal = this.selectedInversion ? this.getSaldoNominalInv(this.selectedInversion) : 0;
+
+            // Trigger calculations after loading position info
+            if (this.ventaForm.get('tipo_venta')?.value === 'TOTAL') {
+              this.ventaForm.patchValue({
+                porcentaje_vendido: 100,
+                valor_nominal_vendido: nominalTotal
+              }, { emitEvent: false });
+            } else {
+              const pct = this.ventaForm.get('porcentaje_vendido')?.value || 0;
+              const nominalVendido = nominalTotal * (pct / 100);
+              this.ventaForm.patchValue({
+                valor_nominal_vendido: parseFloat(nominalVendido.toFixed(2))
+              }, { emitEvent: false });
+            }
+            this.calculateFormValues();
           }
-          this.calculateFormValues();
         }
       },
       error: (err) => {
@@ -467,8 +485,13 @@ export class VentaInversionListComponent implements OnInit {
       this.selectedInversion = inv;
     }
 
+    if (this.pdfParsedData) {
+      this.aplicarNominalPdfEnInversionActual();
+      return;
+    }
+
     if (this.selectedInversion) {
-      const nominalTotal = this.selectedInversion.valor_nominal || 0;
+      const nominalTotal = this.getSaldoNominalInv(this.selectedInversion);
       if (this.ventaForm.get('tipo_venta')?.value === 'TOTAL') {
         this.ventaForm.patchValue({
           porcentaje_vendido: 100,
@@ -988,6 +1011,7 @@ export class VentaInversionListComponent implements OnInit {
     this.selectedInversion = null;
     this.pendingInversionId = null;
     this.clearInstrumentoInfo();
+    this.resetPdfImportState();
     this.inversionesAccordionOpen = false;
     // Establecer fecha actual por defecto
     const today = new Date();
@@ -1004,7 +1028,215 @@ export class VentaInversionListComponent implements OnInit {
     this.displayDialog = false;
     this.ventaForm.reset();
     this.selectedPosicion = null;
+    this.resetPdfImportState();
     this.formError = '';
+  }
+
+  // ==================== IMPORTACIÓN DE PDF DE VENTA ====================
+
+  resetPdfImportState(): void {
+    this.pdfParsing = false;
+    this.pdfDragOver = false;
+    this.pdfImportError = '';
+    this.pdfParsedData = null;
+    this.pdfWarnings = [];
+    this.pdfPosicionAutoSeleccionada = false;
+    if (this.ventaPdfInput?.nativeElement) {
+      this.ventaPdfInput.nativeElement.value = '';
+    }
+  }
+
+  limpiarPdfImportado(): void {
+    this.resetPdfImportState();
+  }
+
+  triggerVentaPdfPicker(): void {
+    if (this.pdfParsing) return;
+    this.ventaPdfInput?.nativeElement.click();
+  }
+
+  onPdfFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input?.files && input.files.length > 0 ? input.files[0] : null;
+    if (file) {
+      this.procesarArchivoPdf(file);
+    }
+    if (input) {
+      input.value = '';
+    }
+  }
+
+  onPdfDragOver(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!this.pdfParsing) {
+      this.pdfDragOver = true;
+    }
+  }
+
+  onPdfDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.pdfDragOver = false;
+  }
+
+  onPdfDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.pdfDragOver = false;
+    if (this.pdfParsing) return;
+
+    const files = event.dataTransfer?.files;
+    if (files && files.length > 0) {
+      this.procesarArchivoPdf(files[0]);
+    }
+  }
+
+  procesarArchivoPdf(file: File): void {
+    if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+      this.pdfImportError = 'Seleccione un archivo en formato PDF válido.';
+      return;
+    }
+
+    this.pdfParsing = true;
+    this.pdfImportError = '';
+    this.pdfWarnings = [];
+    this.formError = '';
+
+    this.ventaService.parseVentaPdf(file).subscribe({
+      next: (response) => {
+        this.pdfParsing = false;
+        if (response.success && response.data) {
+          this.pdfParsedData = response.data;
+          this.aplicarDatosPdfAlFormulario(response.data);
+          this.messageService.add({
+            severity: response.data.ya_registrada ? 'warn' : 'success',
+            summary: response.data.ya_registrada ? 'PDF leído (liquidación existente)' : 'PDF importado',
+            detail: `Liq. ${response.data.liquidacion_venta || '-'} · Nominal ${this.formatCurrency(response.data.valor_nominal)} · Neto ${this.formatCurrency(response.data.total_vendedor_neto)}`
+          });
+        } else {
+          this.pdfImportError = response.message || 'No se pudo procesar el PDF de venta.';
+        }
+      },
+      error: (err) => {
+        this.pdfParsing = false;
+        this.pdfImportError = err?.error?.message || 'Error al analizar el archivo PDF de venta.';
+      }
+    });
+  }
+
+  private aplicarDatosPdfAlFormulario(data: ParsedVentaPdfData): void {
+    this.isCalculating = true;
+    try {
+      this.ventaForm.patchValue({
+        fecha_venta: data.fecha_venta || this.ventaForm.get('fecha_venta')?.value,
+        liquidacion_venta: data.liquidacion_venta || '',
+        precio_venta: data.precio_venta,
+        precio_neto_venta: data.precio_neto_venta,
+        interes_previo_venta: data.interes_previo_venta ?? 0,
+        comision_bolsa: data.comision_bolsa ?? 0,
+        comision_operador: data.comision_operador ?? 0,
+        retenciones: data.retenciones ?? 0,
+        valor_nominal_vendido: data.valor_nominal
+      }, { emitEvent: false });
+    } finally {
+      this.isCalculating = false;
+    }
+
+    // Flujo B: Si aún no hay posición seleccionada, intentar preseleccionar la sugerida
+    if (!this.selectedPosicion && data.posicion_sugerida) {
+      const sug = data.posicion_sugerida;
+      const match = this.posicionesVendibles.find(
+        p => Number(p.id_instrumento) === Number(sug.id_instrumento) &&
+             Number(p.id_propietario) === Number(sug.id_propietario)
+      );
+
+      if (match) {
+        this.selectedPosicion = match;
+        this.pdfPosicionAutoSeleccionada = true;
+        this.ventaForm.patchValue({ id_instrumento: match.id_instrumento }, { emitEvent: false });
+        this.inversionesAccordionOpen = true;
+        this.loadPosicionInfo(match.id_instrumento, match.id_propietario);
+        return;
+      }
+    }
+
+    // Flujo A (o si no hubo match automático de posición): aplicar nominal sobre la inversión actual
+    this.aplicarNominalPdfEnInversionActual();
+  }
+
+  private aplicarNominalPdfEnInversionActual(): void {
+    if (!this.pdfParsedData) return;
+
+    const pdfNom = Number(this.pdfParsedData.valor_nominal || 0);
+    const saldoDisp = this.selectedInversion
+      ? this.getSaldoNominalInv(this.selectedInversion)
+      : this.getSumValorNominalDisp();
+
+    this.isCalculating = true;
+    try {
+      if (saldoDisp > 0 && Math.abs(saldoDisp - pdfNom) <= 0.01) {
+        this.ventaForm.patchValue({
+          tipo_venta: 'TOTAL',
+          porcentaje_vendido: 100,
+          valor_nominal_vendido: parseFloat(saldoDisp.toFixed(2))
+        }, { emitEvent: false });
+      } else {
+        const pct = saldoDisp > 0 ? (pdfNom / saldoDisp) * 100 : 0;
+        this.ventaForm.patchValue({
+          tipo_venta: 'PARCIAL',
+          valor_nominal_vendido: parseFloat(pdfNom.toFixed(2)),
+          porcentaje_vendido: parseFloat(pct.toFixed(4))
+        }, { emitEvent: false });
+      }
+    } finally {
+      this.isCalculating = false;
+    }
+
+    this.calculateFormValues();
+    this.evaluarAdvertenciasPdf();
+  }
+
+  private evaluarAdvertenciasPdf(): void {
+    const warnings: string[] = [];
+    const pdf = this.pdfParsedData;
+    if (!pdf) {
+      this.pdfWarnings = [];
+      return;
+    }
+
+    if (pdf.ya_registrada && pdf.venta_existente) {
+      warnings.push(
+        `La liquidación ${pdf.liquidacion_venta} ya existe en SIPRO (Venta ID #${pdf.venta_existente.id_venta_inversion}, fecha ${this.formatDate(pdf.venta_existente.fecha_venta)}, neto ${this.formatCurrency(pdf.venta_existente.valor_recibido)}). Verifique antes de guardar para evitar duplicados.`
+      );
+    }
+
+    if (!this.selectedPosicion) {
+      warnings.push('No se pudo preseleccionar automáticamente una posición vendible. Use el botón "Buscar" para escoger la posición y la inversión a la que se descontarán los fondos.');
+    } else {
+      if (pdf.posicion_sugerida &&
+          (Number(this.selectedPosicion.id_instrumento) !== Number(pdf.posicion_sugerida.id_instrumento) ||
+           Number(this.selectedPosicion.id_propietario) !== Number(pdf.posicion_sugerida.id_propietario))) {
+        warnings.push(
+          `La posición seleccionada (${this.selectedPosicion.nombre_propietario} · ${this.selectedPosicion.nombre_instrumento}) difiere de la detectada en el PDF (${pdf.posicion_sugerida.nombre_propietario} · ${pdf.posicion_sugerida.nombre_instrumento}).`
+        );
+      }
+
+      if (this.inversionesAsociadas.length > 1 && !this.selectedInversion) {
+        warnings.push('Seleccione en la tabla la inversión específica a la que desea descontar los fondos de esta venta.');
+      }
+
+      if (this.selectedInversion) {
+        const disp = this.getSaldoNominalInv(this.selectedInversion);
+        if (pdf.valor_nominal > disp + 0.01) {
+          warnings.push(
+            `El nominal vendido en el PDF (${this.formatCurrency(pdf.valor_nominal)}) supera el nominal disponible de la inversión #${this.selectedInversion.id_inversion} (${this.formatCurrency(disp)}).`
+          );
+        }
+      }
+    }
+
+    this.pdfWarnings = warnings;
   }
 
   editVenta(venta: VentaInversion): void {
@@ -1012,6 +1244,7 @@ export class VentaInversionListComponent implements OnInit {
     this.ventaId = venta.id_venta_inversion || null;
     this.ventaForm.reset();
     this.selectedPosicion = null;
+    this.resetPdfImportState();
     this.pendingInversionId = venta.id_inversion;
 
     // Buscar la posición en la lista (si existe)

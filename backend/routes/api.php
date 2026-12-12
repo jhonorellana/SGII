@@ -84,6 +84,7 @@ Route::get('ventas-inversion/posicion/{idInstrumento}/{idPropietario}/info', [Ve
 Route::get('ventas-inversion/instrumentos-activos', [VentaInversionController::class, 'getInstrumentosActivos']);
 Route::get('ventas-inversion/instrumento/{idInstrumento}/info', [VentaInversionController::class, 'getInfoInstrumento']);
 Route::post('ventas-inversion/registrar-venta', [VentaInversionController::class, 'registrarVentaInversion']);
+Route::post('ventas-inversion/parse-pdf', [VentaInversionController::class, 'parsePdf']);
 Route::post('ventas-inversion/calcular-utilidad', [VentaInversionController::class, 'calcularUtilidad']);
 Route::post('ventas-inversion/venta-agrupada', [VentaInversionController::class, 'storeVentaAgrupada']);
 Route::post('ventas-inversion/calcular-resumen-compra', [VentaInversionController::class, 'calcularResumenCompra']);

@@ -496,3 +496,138 @@ input[readonly] {
   text-decoration: underline !important;
   filter: brightness(0.85);
 }
+
+/* Zona compacta de importación de PDF de Venta (Paleta SIPRO Esmeralda) */
+.venta-pdf-import-box {
+  border: 1.5px dashed #10b981;
+  background-color: #f0fdf4;
+  border-radius: 10px;
+  padding: 12px 14px;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.venta-pdf-import-box.is-dragover {
+  border-color: #047857;
+  background-color: #dcfce7;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18);
+}
+
+.venta-pdf-import-box.is-loaded {
+  border-style: solid;
+  border-color: #86efac;
+  background-color: #f7fef9;
+}
+
+.venta-pdf-drop-row,
+.venta-pdf-loaded-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.venta-pdf-drop-info,
+.venta-pdf-loaded-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.venta-pdf-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background-color: #dcfce7;
+  color: #15803d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.venta-pdf-icon.loaded {
+  background-color: #16a34a;
+  color: #ffffff;
+}
+
+.venta-pdf-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #14532d;
+  line-height: 1.25;
+}
+
+.venta-pdf-subtitle {
+  font-size: 0.775rem;
+  color: #4b5563;
+  margin-top: 2px;
+}
+
+.venta-pdf-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.venta-pdf-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  background-color: #ffffff;
+  border: 1px solid #d1fae5;
+  color: #374151;
+}
+
+.venta-pdf-pill.strong {
+  font-weight: 600;
+  color: #14532d;
+  border-color: #86efac;
+}
+
+.venta-pdf-pill.auto-match {
+  background-color: #dcfce7;
+  border-color: #4ade80;
+  color: #166534;
+  font-weight: 600;
+}
+
+.btn-sipro-emerald {
+  background-color: #16a34a;
+  border-color: #16a34a;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.btn-sipro-emerald:hover:not(:disabled) {
+  background-color: #15803d;
+  border-color: #15803d;
+  color: #ffffff;
+}
+
+.venta-pdf-alert {
+  display: flex;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.venta-pdf-alert.warn {
+  background-color: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+}
+
+.venta-pdf-alert.error {
+  background-color: #fef2f2;
+  border: 1px solid #fca5a5;
+  color: #991b1b;
+}

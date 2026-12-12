@@ -159,6 +159,93 @@
 
       <!-- Form -->
       <div *ngIf="!formLoading">
+        <!-- Zona compacta de importación desde PDF de Venta (solo en modo creación) -->
+        <div *ngIf="!isEdit" class="venta-pdf-import-box mb-3"
+             [class.is-dragover]="pdfDragOver"
+             [class.is-loaded]="!!pdfParsedData"
+             (dragover)="onPdfDragOver($event)"
+             (dragleave)="onPdfDragLeave($event)"
+             (drop)="onPdfDrop($event)">
+          <input #ventaPdfInput
+                 type="file"
+                 accept=".pdf,application/pdf"
+                 class="d-none"
+                 (change)="onPdfFileSelected($event)">
+
+          <!-- Estado inicial o procesando -->
+          <div *ngIf="!pdfParsedData" class="venta-pdf-drop-row">
+            <div class="venta-pdf-drop-info">
+              <div class="venta-pdf-icon">
+                <i class="bi" [ngClass]="pdfParsing ? 'bi-hourglass-split' : 'bi-file-earmark-pdf-fill'"></i>
+              </div>
+              <div>
+                <div class="venta-pdf-title">Importar datos desde PDF de liquidación de venta</div>
+                <div class="venta-pdf-subtitle">
+                  Arrastra el PDF aquí o selecciónalo para autocompletar fecha, liquidación, precio, nominal y comisiones. Puedes elegir la inversión antes o después.
+                </div>
+              </div>
+            </div>
+            <button type="button"
+                    class="btn btn-sm btn-sipro-emerald text-nowrap"
+                    [disabled]="pdfParsing"
+                    (click)="triggerVentaPdfPicker()">
+              <span *ngIf="pdfParsing" class="spinner-border spinner-border-sm me-1" role="status"></span>
+              <i *ngIf="!pdfParsing" class="bi bi-upload me-1"></i>
+              {{ pdfParsing ? 'Analizando PDF...' : 'Cargar PDF de Venta' }}
+            </button>
+          </div>
+
+          <!-- Estado cargado -->
+          <div *ngIf="pdfParsedData" class="venta-pdf-loaded-row">
+            <div class="venta-pdf-loaded-main">
+              <div class="venta-pdf-icon loaded">
+                <i class="bi bi-check-circle-fill"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="venta-pdf-title text-truncate" [title]="pdfParsedData.filename">
+                  {{ pdfParsedData.filename }}
+                </div>
+                <div class="venta-pdf-pills">
+                  <span class="venta-pdf-pill">{{ pdfParsedData.bolsa }}</span>
+                  <span class="venta-pdf-pill" *ngIf="pdfParsedData.liquidacion_venta">Liq. {{ pdfParsedData.liquidacion_venta }}</span>
+                  <span class="venta-pdf-pill" *ngIf="pdfParsedData.emisor_nombre">{{ pdfParsedData.emisor_nombre }}</span>
+                  <span class="venta-pdf-pill strong">Nominal: {{ formatCurrency(pdfParsedData.valor_nominal) }}</span>
+                  <span class="venta-pdf-pill strong">Neto: {{ formatCurrency(pdfParsedData.total_vendedor_neto) }}</span>
+                  <span class="venta-pdf-pill auto-match" *ngIf="pdfPosicionAutoSeleccionada">
+                    <i class="bi bi-magic me-1"></i>Posición sugerida
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div class="d-flex gap-2 flex-shrink-0">
+              <button type="button"
+                      class="btn btn-sm btn-outline-success text-nowrap"
+                      [disabled]="pdfParsing"
+                      (click)="triggerVentaPdfPicker()">
+                <i class="bi bi-arrow-repeat me-1"></i>Cambiar
+              </button>
+              <button type="button"
+                      class="btn btn-sm btn-outline-secondary text-nowrap"
+                      [disabled]="pdfParsing"
+                      (click)="limpiarPdfImportado()">
+                <i class="bi bi-x-lg"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Error de lectura PDF -->
+          <div *ngIf="pdfImportError" class="venta-pdf-alert error mt-2">
+            <i class="bi bi-exclamation-octagon-fill me-2"></i>
+            <span>{{ pdfImportError }}</span>
+          </div>
+
+          <!-- Advertencias contextuales (duplicado, posición diferente, saldo, selección pendiente) -->
+          <div *ngFor="let warn of pdfWarnings" class="venta-pdf-alert warn mt-2">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+            <span>{{ warn }}</span>
+          </div>
+        </div>
+
         <div class="form-grid">
             <!-- Fila 1: Posición Vendible y Tipo de Venta -->
             <div class="form-field half-width">

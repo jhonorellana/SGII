@@ -10,6 +10,7 @@ use App\Models\InversionPropietarioReasignacionLog;
 use App\Models\MovimientoCapital;
 use App\Events\VentaInversionRegistrada;
 use App\Services\VentaAgrupadaCalculator;
+use App\Services\PdfParsers\VentaRentaFijaPdfParserService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Validator;
@@ -345,6 +346,45 @@ class VentaInversionController extends Controller
     /**
      * Obtener instrumentos activos para venta
      */
+    /**
+     * Analiza un archivo PDF de liquidación de venta de renta fija y devuelve los datos
+     * extraídos junto con la verificación de duplicidad y sugerencia de posición vendible.
+     */
+    public function parsePdf(Request $request, VentaRentaFijaPdfParserService $parser)
+    {
+        $validator = Validator::make($request->all(), [
+            'file' => 'required|file|mimes:pdf|max:20480',
+        ], [
+            'file.required' => 'Debe seleccionar un archivo PDF.',
+            'file.mimes' => 'El archivo debe tener formato PDF.',
+            'file.max' => 'El archivo PDF no debe superar los 20 MB.',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $file = $request->file('file');
+        $resultado = $parser->parseFile($file->getRealPath(), $file->getClientOriginalName());
+
+        if (!$resultado['success']) {
+            return response()->json([
+                'success' => false,
+                'message' => $resultado['message'] ?? 'No se pudo procesar el archivo PDF de venta.',
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'PDF de liquidación de venta procesado correctamente.',
+            'data' => $resultado['data'],
+        ], Response::HTTP_OK);
+    }
+
     /**
      * Obtener posiciones vendibles (Instrumento + Propietario)
      * Consulta la vista vw_posiciones_vendibles que combina información de
@@ -774,11 +814,13 @@ class VentaInversionController extends Controller
         // Ordenar por rendimiento (menor a mayor)
         $inversionesOrdenadas = $inversiones->sortBy('rendimiento_efectivo');
 
-        // Calcular valor a vender
-        $valorNominalVender = $request->valor_nominal_vender;
-        if ($request->porcentaje_vender) {
+        // Calcular valor nominal exacto a vender.
+        // Priorizar valor_nominal_vender cuando se proporciona (> 0) para evitar desfases
+        // de centavos provocados por el redondeo de porcentaje_vender a 4 decimales.
+        $valorNominalVender = (float) ($request->valor_nominal_vender ?? 0);
+        if ($valorNominalVender <= 0 && $request->porcentaje_vender) {
             $valorNominalTotal = $inversionesOrdenadas->sum('valor_nominal');
-            $valorNominalVender = ($valorNominalTotal * $request->porcentaje_vender) / 100;
+            $valorNominalVender = round(($valorNominalTotal * (float) $request->porcentaje_vender) / 100, 2);
         }
 
         if (!$valorNominalVender || $valorNominalVender <= 0) {
@@ -788,22 +830,24 @@ class VentaInversionController extends Controller
             ];
         }
 
-        $valorRestante = $valorNominalVender;
+        $valorRestante = round($valorNominalVender, 2);
 
         foreach ($inversionesOrdenadas as $inversion) {
             if ($valorRestante <= 0) break;
 
-            // Calcular porcentaje de esta inversión a vender
-            $porcentajeVenderInversion = min(100, ($valorRestante / $inversion->valor_nominal) * 100);
+            $nominalLote = (float) $inversion->valor_nominal;
+            if ($nominalLote <= 0) continue;
 
-            if ($porcentajeVenderInversion >= 100) {
-                // Vender toda esta inversión
+            // Si el valor restante cubre prácticamente el 100% del lote (tolerancia 0.005), vender total
+            if ($valorRestante >= ($nominalLote - 0.005)) {
                 $this->procesarVentaTotal($inversion, $request, $valorNominalVender);
-                $valorRestante -= $inversion->valor_nominal;
+                $valorRestante = round($valorRestante - $nominalLote, 2);
             } else {
-                // Venta parcial de esta inversión
-                $this->procesarVentaParcialInversion($inversion, $porcentajeVenderInversion, $request, $valorNominalVender);
-                $valorRestante -= ($inversion->valor_nominal * $porcentajeVenderInversion / 100);
+                // Venta parcial de esta inversión conservando el nominal exacto
+                $nominalVendidoLote = round(min($valorRestante, $nominalLote), 2);
+                $porcentajeVenderInversion = ($nominalVendidoLote / $nominalLote) * 100;
+                $this->procesarVentaParcialInversion($inversion, $porcentajeVenderInversion, $request, $valorNominalVender, $nominalVendidoLote);
+                $valorRestante = round($valorRestante - $nominalVendidoLote, 2);
             }
         }
 
@@ -813,9 +857,11 @@ class VentaInversionController extends Controller
     /**
      * Procesar venta parcial de una inversión individual
      */
-    private function procesarVentaParcialInversion($inversion, $porcentajeVender, $request, $valorNominalVendidoTotal = null)
+    private function procesarVentaParcialInversion($inversion, $porcentajeVender, $request, $valorNominalVendidoTotal = null, $nominalVendidoExacto = null)
     {
-        $nominalVendido = ($inversion->valor_nominal * $porcentajeVender) / 100;
+        $nominalVendido = $nominalVendidoExacto !== null
+            ? round((float) $nominalVendidoExacto, 2)
+            : round(($inversion->valor_nominal * $porcentajeVender) / 100, 2);
 
         if (is_null($valorNominalVendidoTotal) || $valorNominalVendidoTotal <= 0) {
             $valorNominalVendidoTotal = $nominalVendido;
@@ -824,14 +870,14 @@ class VentaInversionController extends Controller
         $factor = $nominalVendido / $valorNominalVendidoTotal;
 
         // Prorratear comisiones y otros valores globales del request
-        $comisionOperador = ($request->comision_operador ?? 0) * $factor;
-        $comisionBolsa = ($request->comision_bolsa ?? 0) * $factor;
-        $retenciones = ($request->retenciones ?? 0) * $factor;
-        $interesPrevioVenta = ($request->interes_previo ?? 0) * $factor;
+        $comisionOperador = round(($request->comision_operador ?? 0) * $factor, 2);
+        $comisionBolsa = round(($request->comision_bolsa ?? 0) * $factor, 2);
+        $retenciones = round(($request->retenciones ?? 0) * $factor, 2);
+        $interesPrevioVenta = round(($request->interes_previo ?? 0) * $factor, 2);
 
         // Calcular valores financieros
-        $valorVentaSinComision = (($request->precio_venta ?? 0) * $nominalVendido) / 100;
-        $valorVentaConComision = $valorVentaSinComision - $comisionOperador - $comisionBolsa;
+        $valorVentaSinComision = round((($request->precio_venta ?? 0) * $nominalVendido) / 100, 2);
+        $valorVentaConComision = round($valorVentaSinComision - $comisionOperador - $comisionBolsa, 2);
 
         // Paso 1: Cerrar inversión original
         $inversion->update([
@@ -841,12 +887,12 @@ class VentaInversionController extends Controller
             'fecha_actualizacion' => now()
         ]);
 
-        // Paso 3: Crear inversión derivada parte vendida
-        $inversionVendida = $this->crearInversionDerivada($inversion, $porcentajeVender, 'VENDIDA_TOTAL', false);
+        // Paso 3: Crear inversión derivada parte vendida (con nominal exacto)
+        $inversionVendida = $this->crearInversionDerivada($inversion, $porcentajeVender, 'VENDIDA_TOTAL', false, $nominalVendido);
 
-        // Paso 4: Crear inversión derivada parte remanente
+        // Paso 4: Crear inversión derivada parte remanente por resta exacta (Vendida + Remanente === Original)
         $porcentajeRemanente = 100 - $porcentajeVender;
-        $inversionRemanente = $this->crearInversionDerivada($inversion, $porcentajeRemanente, 'ACTIVA', true);
+        $inversionRemanente = $this->crearInversionDerivadaRemanente($inversion, $inversionVendida);
 
         // Paso 5: Generar nuevas tablas de amortización prorrateadas y anular la original
         $this->generarTablasAmortizacionVentaParcial($inversion, $inversionVendida, $inversionRemanente, $porcentajeVender, $request->fecha_venta);
@@ -981,8 +1027,12 @@ class VentaInversionController extends Controller
     /**
      * Crear inversión derivada (parte vendida o remanente)
      */
-    private function crearInversionDerivada($inversionOriginal, $porcentaje, $estado, $requiereAmortizacion)
+    private function crearInversionDerivada($inversionOriginal, $porcentaje, $estado, $requiereAmortizacion, $nominalExacto = null)
     {
+        $valorNominal = $nominalExacto !== null
+            ? round((float) $nominalExacto, 2)
+            : round(($inversionOriginal->valor_nominal * $porcentaje) / 100, 2);
+
         $datos = [
             'id_grupo_familiar' => $inversionOriginal->id_grupo_familiar,
             'id_instrumento' => $inversionOriginal->id_instrumento,
@@ -992,27 +1042,71 @@ class VentaInversionController extends Controller
             'id_estado_inversion' => $this->getEstadoByCodigo($estado),
             'fecha_compra' => $inversionOriginal->fecha_compra, // Conservar fecha original
             'fecha_venta' => $estado === 'VENDIDA_TOTAL' ? $inversionOriginal->fecha_venta : null,
-            'valor_nominal' => ($inversionOriginal->valor_nominal * $porcentaje) / 100,
-            'monto_a_negociar' => ($inversionOriginal->monto_a_negociar * $porcentaje) / 100,
-            'capital_invertido' => ($inversionOriginal->capital_invertido * $porcentaje) / 100,
+            'valor_nominal' => $valorNominal,
+            'monto_a_negociar' => round(($inversionOriginal->monto_a_negociar * $porcentaje) / 100, 2),
+            'capital_invertido' => round(($inversionOriginal->capital_invertido * $porcentaje) / 100, 2),
             'tasa_interes' => $inversionOriginal->tasa_interes,
             'rendimiento_nominal' => $inversionOriginal->rendimiento_nominal,
             'rendimiento_efectivo' => $inversionOriginal->rendimiento_efectivo,
-            'valor_efectivo' => ($inversionOriginal->valor_efectivo * $porcentaje) / 100,
-            'valor_sin_comision' => ($inversionOriginal->valor_sin_comision * $porcentaje) / 100,
-            'valor_con_interes' => ($inversionOriginal->valor_con_interes * $porcentaje) / 100,
-            'interes_acumulado_previo' => ($inversionOriginal->interes_acumulado_previo * $porcentaje) / 100,
-            'interes_mensual' => ($inversionOriginal->interes_mensual * $porcentaje) / 100,
-            'interes_primer_mes' => ($inversionOriginal->interes_primer_mes * $porcentaje) / 100,
-            'total_comisiones' => ($inversionOriginal->total_comisiones * $porcentaje) / 100,
+            'valor_efectivo' => round(($inversionOriginal->valor_efectivo * $porcentaje) / 100, 2),
+            'valor_sin_comision' => round(($inversionOriginal->valor_sin_comision * $porcentaje) / 100, 2),
+            'valor_con_interes' => round(($inversionOriginal->valor_con_interes * $porcentaje) / 100, 2),
+            'interes_acumulado_previo' => round(($inversionOriginal->interes_acumulado_previo * $porcentaje) / 100, 2),
+            'interes_mensual' => round(($inversionOriginal->interes_mensual * $porcentaje) / 100, 2),
+            'interes_primer_mes' => round(($inversionOriginal->interes_primer_mes * $porcentaje) / 100, 2),
+            'total_comisiones' => round(($inversionOriginal->total_comisiones * $porcentaje) / 100, 2),
             'tasa_mensual_real' => $inversionOriginal->tasa_mensual_real,
             'fecha_primer_pago' => $inversionOriginal->fecha_primer_pago,
             'precio_compra' => $inversionOriginal->precio_compra,
             'precio_neto_compra' => $inversionOriginal->precio_neto_compra,
-            'comision_bolsa' => ($inversionOriginal->comision_bolsa * $porcentaje) / 100,
-            'comision_casa_valores' => ($inversionOriginal->comision_casa_valores * $porcentaje) / 100,
-            'retencion_fuente' => ($inversionOriginal->retencion_fuente * $porcentaje) / 100,
+            'comision_bolsa' => round(($inversionOriginal->comision_bolsa * $porcentaje) / 100, 2),
+            'comision_casa_valores' => round(($inversionOriginal->comision_casa_valores * $porcentaje) / 100, 2),
+            'retencion_fuente' => round(($inversionOriginal->retencion_fuente * $porcentaje) / 100, 2),
             'observacion' => 'Inversión derivada de venta parcial - ' . $estado,
+            'eliminado' => false,
+            'fecha_creacion' => now(),
+            'fecha_actualizacion' => now()
+        ];
+
+        return Inversion::create($datos);
+    }
+
+    /**
+     * Crea la inversión derivada remanente mediante resta exacta contra la parte vendida
+     * para garantizar que Vendida + Remanente === Original sin pérdida de centavos.
+     */
+    private function crearInversionDerivadaRemanente($inversionOriginal, $inversionVendida)
+    {
+        $datos = [
+            'id_grupo_familiar' => $inversionOriginal->id_grupo_familiar,
+            'id_instrumento' => $inversionOriginal->id_instrumento,
+            'id_propietario' => $inversionOriginal->id_propietario,
+            'id_aportante' => $inversionOriginal->id_aportante,
+            'liquidacion' => $inversionOriginal->liquidacion,
+            'id_estado_inversion' => $this->getEstadoByCodigo('ACTIVA'),
+            'fecha_compra' => $inversionOriginal->fecha_compra,
+            'fecha_venta' => null,
+            'valor_nominal' => round((float) $inversionOriginal->valor_nominal - (float) $inversionVendida->valor_nominal, 2),
+            'monto_a_negociar' => round((float) $inversionOriginal->monto_a_negociar - (float) $inversionVendida->monto_a_negociar, 2),
+            'capital_invertido' => round((float) $inversionOriginal->capital_invertido - (float) $inversionVendida->capital_invertido, 2),
+            'tasa_interes' => $inversionOriginal->tasa_interes,
+            'rendimiento_nominal' => $inversionOriginal->rendimiento_nominal,
+            'rendimiento_efectivo' => $inversionOriginal->rendimiento_efectivo,
+            'valor_efectivo' => round((float) $inversionOriginal->valor_efectivo - (float) $inversionVendida->valor_efectivo, 2),
+            'valor_sin_comision' => round((float) $inversionOriginal->valor_sin_comision - (float) $inversionVendida->valor_sin_comision, 2),
+            'valor_con_interes' => round((float) $inversionOriginal->valor_con_interes - (float) $inversionVendida->valor_con_interes, 2),
+            'interes_acumulado_previo' => round((float) $inversionOriginal->interes_acumulado_previo - (float) $inversionVendida->interes_acumulado_previo, 2),
+            'interes_mensual' => round((float) $inversionOriginal->interes_mensual - (float) $inversionVendida->interes_mensual, 2),
+            'interes_primer_mes' => round((float) $inversionOriginal->interes_primer_mes - (float) $inversionVendida->interes_primer_mes, 2),
+            'total_comisiones' => round((float) $inversionOriginal->total_comisiones - (float) $inversionVendida->total_comisiones, 2),
+            'tasa_mensual_real' => $inversionOriginal->tasa_mensual_real,
+            'fecha_primer_pago' => $inversionOriginal->fecha_primer_pago,
+            'precio_compra' => $inversionOriginal->precio_compra,
+            'precio_neto_compra' => $inversionOriginal->precio_neto_compra,
+            'comision_bolsa' => round((float) $inversionOriginal->comision_bolsa - (float) $inversionVendida->comision_bolsa, 2),
+            'comision_casa_valores' => round((float) $inversionOriginal->comision_casa_valores - (float) $inversionVendida->comision_casa_valores, 2),
+            'retencion_fuente' => round((float) $inversionOriginal->retencion_fuente - (float) $inversionVendida->retencion_fuente, 2),
+            'observacion' => 'Inversión derivada de venta parcial - ACTIVA',
             'eliminado' => false,
             'fecha_creacion' => now(),
             'fecha_actualizacion' => now()

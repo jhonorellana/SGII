@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { ApiService, ApiResponse } from './api.service';
+import { environment } from '../../environments/environment';
 
 export interface VentaInversion {
   id_venta_inversion?: number;
@@ -254,13 +256,62 @@ export interface RegistrarVentaResponse {
   };
 }
 
+export interface ParsedVentaPdfPosicionSugerida {
+  id_instrumento: number;
+  id_propietario: number;
+  nombre_instrumento: string;
+  nombre_propietario: string;
+  nombre_emisor: string;
+  valor_nominal_total: number;
+  puntaje: number;
+  criterios: string[];
+  match_exacto: boolean;
+}
+
+export interface ParsedVentaPdfData {
+  filename: string;
+  bolsa: string;
+  tipo_titulo: string;
+  titulo_valor?: string | null;
+  comitente_nombre?: string | null;
+  comitente_identificacion?: string | null;
+  emisor_nombre?: string | null;
+  codigo_vector?: string | null;
+  fecha_emision?: string | null;
+  fecha_vencimiento?: string | null;
+  plazo_dias?: number | null;
+  rendimiento_nominal?: number | null;
+  rendimiento_efectivo?: number | null;
+  liquidacion_venta?: string | null;
+  fecha_venta?: string | null;
+  valor_nominal: number;
+  valor_nominal_original?: number;
+  precio_venta: number;
+  precio_neto_venta: number;
+  valor_efectivo: number;
+  interes_previo_venta: number;
+  comision_bolsa: number;
+  comision_operador: number;
+  retenciones: number;
+  total_vendedor_neto: number;
+  factura_bolsa?: string | null;
+  operador_valores?: string | null;
+  ya_registrada: boolean;
+  venta_existente?: {
+    id_venta_inversion: number;
+    fecha_venta: string;
+    valor_recibido: number;
+  } | null;
+  posicion_sugerida?: ParsedVentaPdfPosicionSugerida | null;
+}
+
 @Injectable({
   providedIn: 'root'
 })
 export class VentaInversionService {
   private endpoint = 'ventas-inversion';
 
-  constructor(private apiService: ApiService) {}
+  constructor(private apiService: ApiService, private http: HttpClient) {}
 
   getAll(filters?: {
     id_inversion?: number;
@@ -351,5 +402,20 @@ export class VentaInversionService {
 
   registrarVenta(request: RegistrarVentaRequest): Observable<ApiResponse<RegistrarVentaResponse>> {
     return this.apiService.post<RegistrarVentaResponse>(`${this.endpoint}/registrar-venta`, request);
+  }
+
+  parseVentaPdf(file: File): Observable<ApiResponse<ParsedVentaPdfData>> {
+    const formData = new FormData();
+    formData.append('file', file, file.name);
+    let headers = new HttpHeaders();
+    const token = this.apiService.getToken();
+    if (token) {
+      headers = headers.set('Authorization', `Bearer ${token}`);
+    }
+    return this.http.post<ApiResponse<ParsedVentaPdfData>>(
+      `${environment.apiUrl}/${this.endpoint}/parse-pdf`,
+      formData,
+      { headers }
+    );
   }
 }
