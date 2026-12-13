@@ -158,6 +158,9 @@ export class BvqDownloaderComponent implements OnInit {
       if (paso === 4) return 'Generando .zip...';
     }
     if (this.pasosError[paso]) {
+      if (paso === 4 && this.lastBackupResult?.message) {
+        return this.lastBackupResult.message;
+      }
       return 'Error en proceso';
     }
     if (this.pasosCompletados[paso]) {
@@ -339,7 +342,8 @@ export class BvqDownloaderComponent implements OnInit {
         lastImportVectorResult: this.lastImportVectorResult,
         lastImportNotasCreditoResult: this.lastImportNotasCreditoResult,
         lastImportMaximosMinimosResult: this.lastImportMaximosMinimosResult,
-        lastImportLibroOrdenesResult: this.lastImportLibroOrdenesResult
+        lastImportLibroOrdenesResult: this.lastImportLibroOrdenesResult,
+        lastBackupResult: this.lastBackupResult
       };
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(data));
     } catch (e) {
@@ -390,6 +394,7 @@ export class BvqDownloaderComponent implements OnInit {
         if (data.lastImportNotasCreditoResult) this.lastImportNotasCreditoResult = data.lastImportNotasCreditoResult;
         if (data.lastImportMaximosMinimosResult) this.lastImportMaximosMinimosResult = data.lastImportMaximosMinimosResult;
         if (data.lastImportLibroOrdenesResult) this.lastImportLibroOrdenesResult = data.lastImportLibroOrdenesResult;
+        if (data.lastBackupResult) this.lastBackupResult = data.lastBackupResult;
       }
     } catch (e) {
       console.warn('Error al cargar la configuración de localStorage:', e);
@@ -489,11 +494,88 @@ export class BvqDownloaderComponent implements OnInit {
     return logs.filter(m => m.result !== null);
   }
 
+  getBackupLogEntries(): Array<{ database: string; data: any }> {
+    if (!this.lastBackupResult?.backups) return [];
+    const entries = Object.keys(this.lastBackupResult.backups).map(key => ({
+      database: key,
+      data: this.lastBackupResult.backups[key]
+    }));
+    if (this.selectedLogFilter === 'SUCCESS') {
+      return entries.filter(e => e.data?.success);
+    }
+    if (this.selectedLogFilter === 'FAILED') {
+      return entries.filter(e => !e.data?.success);
+    }
+    return entries;
+  }
+
+  shouldShowBackupLogSection(): boolean {
+    if (!this.lastBackupResult) return false;
+    if (this.selectedLogFilter === 'ALL') return true;
+    if (this.selectedLogFilter === 'SUCCESS') {
+      return !!this.lastBackupResult.success || this.getBackupLogEntries().length > 0;
+    }
+    // FAILED
+    return !this.lastBackupResult.success || this.getBackupLogEntries().length > 0;
+  }
+
+  private extractHttpErrorInfo(err: any, fallbackMessage: string): { summary: string; detail: string; status: number } {
+    const status = typeof err?.status === 'number' ? err.status : 0;
+    const backendMessage = err?.error?.message;
+    const backendDetail = err?.error?.error || err?.error?.exception;
+    const rawMessage = err?.message || (typeof err?.error === 'string' ? err.error : '');
+    const isNetworkOrTimeout =
+      status === 0 ||
+      /failed to fetch/i.test(String(rawMessage)) ||
+      /failed to fetch/i.test(String(err?.error?.message || ''));
+
+    if (isNetworkOrTimeout) {
+      return {
+        status,
+        summary: 'Se perdió la conexión con el servidor o se excedió el tiempo máximo de espera (timeout / Failed to fetch).',
+        detail: `HTTP ${status} — ${rawMessage || 'Failed to fetch'}. Posibles causas: tiempo de ejecución excedido en PHP (max_execution_time), servidor backend reiniciado/detenido o bloqueo de red.`
+      };
+    }
+
+    const summary = backendMessage || rawMessage || fallbackMessage;
+    const detailParts = [
+      status ? `HTTP ${status}` : '',
+      backendDetail ? String(backendDetail) : '',
+      rawMessage && rawMessage !== summary ? String(rawMessage) : ''
+    ].filter(Boolean);
+
+    return {
+      status,
+      summary,
+      detail: detailParts.join(' | ') || summary
+    };
+  }
+
   copiarLogAlPortapapeles(): void {
     const lines: string[] = [];
     lines.push(`================================================================================`);
-    lines.push(`LOG DE DESCARGA E IMPORTACIÓN BVQ - FECHA SELECCIONADA: ${this.fechaSeleccionada}`);
+    lines.push(`LOG DE DESCARGA, IMPORTACIÓN Y BACKUP BVQ - FECHA SELECCIONADA: ${this.fechaSeleccionada}`);
     lines.push(`================================================================================`);
+
+    if (this.lastBackupResult) {
+      lines.push(`\n--- RESULTADOS DE BACKUP DE BASE DE DATOS (.ZIP) ---`);
+      lines.push(`Fecha/Hora: ${this.lastBackupResult.timestamp || '-'} | Estado: ${this.lastBackupResult.success ? 'ÉXITO' : 'ERROR'}`);
+      if (this.lastBackupResult.message) {
+        lines.push(`Resumen: ${this.lastBackupResult.message}`);
+      }
+      if (this.lastBackupResult.error_detail) {
+        lines.push(`Error Técnico: ${this.lastBackupResult.error_detail}`);
+      }
+      if (this.lastBackupResult.backups) {
+        Object.keys(this.lastBackupResult.backups).forEach(dbKey => {
+          const b = this.lastBackupResult.backups[dbKey];
+          const st = b?.success ? 'ÉXITO' : 'ERROR';
+          const stage = b?.stage ? ` [etapa: ${b.stage}]` : '';
+          const errDet = b?.error || b?.output ? ` | DETALLE: ${b.error || b.output}` : '';
+          lines.push(`[${st}] BD ${dbKey}${stage}: ${b?.message || ''}${errDet}`);
+        });
+      }
+    }
 
     lines.push(`\n--- RESULTADOS DE IMPORTACIÓN A BASE DE DATOS (ETL) ---`);
     const moduleLogs = this.getModuleImportLogs();
@@ -691,7 +773,7 @@ export class BvqDownloaderComponent implements OnInit {
         this.pasoActualNumero = 4;
         const targetLabel = this.tipoBackup === 'both' ? 'Ambas BDs (inversion y sipro_desa)' : `Solo BD ${this.tipoBackup}`;
         this.pasoActualTexto = `Generando copia de seguridad BD (.zip) [${targetLabel}]...`;
-        this.subPasoTexto = 'Comprimiendo volcado SQL en .zip...';
+        this.subPasoTexto = 'Ejecutando mysqldump y comprimiendo .zip...';
         this.loadingBackup = true;
         actualizarProgreso(0.2);
 
@@ -701,6 +783,20 @@ export class BvqDownloaderComponent implements OnInit {
           if (res?.data) {
             this.lastBackupResult = res.data;
           }
+          if (!res?.success || (res?.data && res.data.success === false)) {
+            this.pasosError[4] = true;
+            const errMsg = res?.data?.message || res?.message || 'Error al generar la copia de seguridad de la base de datos.';
+            if (!this.lastBackupResult) {
+              this.lastBackupResult = {
+                success: false,
+                timestamp: new Date().toLocaleString(),
+                message: errMsg,
+                error_detail: res?.error || errMsg,
+                backups: {}
+              };
+            }
+            throw new Error(errMsg);
+          }
           this.pasosCompletados[4] = true;
           pasosCompletadosCount++;
           actualizarProgreso();
@@ -708,7 +804,21 @@ export class BvqDownloaderComponent implements OnInit {
         } catch (err: any) {
           this.loadingBackup = false;
           this.pasosError[4] = true;
-          throw new Error(err?.error?.message || err?.message || 'Error al generar la copia de seguridad de la base de datos.');
+          // Si fue un fallo HTTP/red/timeout (no vino ya procesado en lastBackupResult con success=false), registrar diagnóstico completo
+          if (!(err instanceof Error && this.lastBackupResult && this.lastBackupResult.success === false)) {
+            const info = this.extractHttpErrorInfo(err, 'Error al generar la copia de seguridad de la base de datos.');
+            this.lastBackupResult = {
+              success: false,
+              timestamp: new Date().toLocaleString(),
+              backup_dir: 'C:\\PROYECTOS\\DescargaDiaria\\backups',
+              http_status: info.status,
+              message: info.summary,
+              error_detail: info.detail,
+              backups: {}
+            };
+            throw new Error(info.summary);
+          }
+          throw err;
         }
       }
 
@@ -1190,11 +1300,26 @@ export class BvqDownloaderComponent implements OnInit {
         if (res && res.data) {
           this.lastBackupResult = res.data;
         }
+        if (!res?.success || (res?.data && res.data.success === false)) {
+          this.error = res?.data?.message || res?.message || 'Error al generar la copia de seguridad de las bases de datos.';
+        }
+        this.guardarAjustes();
       },
       error: (err) => {
         this.loadingBackup = false;
         console.error('Error al generar backup de BD:', err);
-        this.error = err?.error?.message || 'Ocurrió un error al generar la copia de seguridad de la base de datos.';
+        const info = this.extractHttpErrorInfo(err, 'Ocurrió un error al generar la copia de seguridad de la base de datos.');
+        this.error = info.summary;
+        this.lastBackupResult = {
+          success: false,
+          timestamp: new Date().toLocaleString(),
+          backup_dir: 'C:\\PROYECTOS\\DescargaDiaria\\backups',
+          http_status: info.status,
+          message: info.summary,
+          error_detail: info.detail,
+          backups: {}
+        };
+        this.guardarAjustes();
       }
     });
   }

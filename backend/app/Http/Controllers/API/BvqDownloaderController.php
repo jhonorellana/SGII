@@ -487,22 +487,29 @@ class BvqDownloaderController extends Controller
      */
     public function generarBackup(Request $request)
     {
+        @set_time_limit(300);
+        @ini_set('max_execution_time', '300');
+
         try {
             $target = $request->input('target', 'both'); // 'inversion', 'sipro_desa', 'both'
             $resultado = $this->databaseBackupService->generateBackup($target);
 
             return response()->json([
                 'success' => $resultado['success'],
-                'message' => $resultado['success']
+                'message' => $resultado['message'] ?? ($resultado['success']
                     ? "Copias de seguridad .zip generadas exitosamente en C:\\PROYECTOS\\DescargaDiaria\\backups"
-                    : "Se procesó la solicitud de backup con observaciones.",
+                    : "Error al generar la copia de seguridad de las bases de datos."),
                 'data' => $resultado
             ], Response::HTTP_OK);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Excepción fatal generando backup BD: ' . $e->getMessage(), [
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ]);
             return response()->json([
                 'success' => false,
-                'message' => 'Error al generar la copia de seguridad de las bases de datos',
-                'error' => $e->getMessage()
+                'message' => 'Error al generar la copia de seguridad de las bases de datos: ' . $e->getMessage(),
+                'error' => $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')'
             ], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
     }
