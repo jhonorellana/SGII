@@ -1,0 +1,497 @@
+<div class="libro-ordenes-page">
+  <p-toast></p-toast>
+
+  <!-- Cabecera institucional SIPRO Esmeralda -->
+  <div class="libro-hero-header">
+    <div class="hero-left">
+      <div class="hero-title-row">
+        <i class="bi bi-layers-half hero-icon"></i>
+        <div>
+          <h2 class="hero-title">Libro de Órdenes — Renta Variable</h2>
+          <p class="hero-subtitle">
+            Ofertas y Demandas al cierre (BVQ + BVG), Spread Bid–Ask, Presión Compradora/Vendedora (OBI) e histórico 2024–2026
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-actions">
+      <div class="fecha-picker-wrap">
+        <label class="hero-label">Fecha cierre:</label>
+        <select class="form-select form-select-sm fecha-select" [(ngModel)]="fechaSeleccionada" (change)="onFechaChange()">
+          <option *ngFor="let opt of fechasOptions" [value]="opt.value">{{ opt.label }}</option>
+        </select>
+      </div>
+
+      <span *ngIf="resumen?.fuente_dia === 'AGENTE_1530'" class="fuente-pill agente"
+            [pTooltip]="resumen?.enriquecido_dia ? 'Captura local 15:30 enriquecida con lote mínimo del boletín BVQ' : 'Captura local 15:30 (boletín BVQ no disponible o repetido)'">
+        <i class="bi bi-cpu-fill me-1"></i>
+        Agente {{ resumen?.hora_captura ? resumen?.hora_captura?.slice(0, 5) : '15:30' }}
+        <span *ngIf="resumen?.enriquecido_dia" class="ms-1">+ Boletín</span>
+      </span>
+      <span *ngIf="resumen?.fuente_dia === 'BOLETIN_OYD'" class="fuente-pill boletin">
+        <i class="bi bi-file-earmark-spreadsheet me-1"></i>Boletín OYD
+      </span>
+
+      <button type="button"
+              class="btn btn-sm btn-sync-hero"
+              [disabled]="syncing"
+              (click)="sincronizarPendientes()">
+        <span *ngIf="syncing" class="spinner-border spinner-border-sm me-1"></span>
+        <i *ngIf="!syncing" class="bi bi-arrow-repeat me-1"></i>
+        {{ syncing ? 'Sincronizando...' : 'Sincronizar' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Fila de 4 KPIs globales -->
+  <div class="kpi-grid" *ngIf="resumen">
+    <div class="kpi-card kpi-bid">
+      <div class="kpi-top">
+        <span class="kpi-label">Volumen Demanda (Bid)</span>
+        <i class="bi bi-arrow-up-circle-fill kpi-icon text-success"></i>
+      </div>
+      <div class="kpi-value text-success">{{ formatCurrency(resumen.kpis.vol_total_bid_usd, 0) }}</div>
+      <div class="kpi-meta">{{ resumen.kpis.ordenes_total_bid }} posturas de compra</div>
+    </div>
+
+    <div class="kpi-card kpi-ask">
+      <div class="kpi-top">
+        <span class="kpi-label">Volumen Oferta (Ask)</span>
+        <i class="bi bi-arrow-down-circle-fill kpi-icon text-danger"></i>
+      </div>
+      <div class="kpi-value text-danger">{{ formatCurrency(resumen.kpis.vol_total_ask_usd, 0) }}</div>
+      <div class="kpi-meta">{{ resumen.kpis.ordenes_total_ask }} posturas de venta</div>
+    </div>
+
+    <div class="kpi-card kpi-obi">
+      <div class="kpi-top">
+        <span class="kpi-label">Presión del Mercado (OBI)</span>
+        <i class="bi bi-speedometer2 kpi-icon text-dark"></i>
+      </div>
+      <div class="kpi-value">
+        <span [ngClass]="resumen.kpis.obi_mercado_pct >= 55 ? 'text-success' : (resumen.kpis.obi_mercado_pct <= 45 ? 'text-danger' : 'text-dark')">
+          {{ resumen.kpis.obi_mercado_pct | number:'1.1-1' }}%
+        </span>
+        <span class="kpi-obi-tag">{{ resumen.kpis.obi_mercado_pct >= 55 ? 'Comprador' : (resumen.kpis.obi_mercado_pct <= 45 ? 'Vendedor' : 'Equilibrado') }}</span>
+      </div>
+      <div class="obi-bar-track mt-1">
+        <div class="obi-bar-bid" [style.width.%]="resumen.kpis.obi_mercado_pct"></div>
+      </div>
+    </div>
+
+    <div class="kpi-card kpi-emisores">
+      <div class="kpi-top">
+        <span class="kpi-label">Emisores con Libro Activo</span>
+        <i class="bi bi-briefcase-fill kpi-icon text-success"></i>
+      </div>
+      <div class="kpi-value">{{ resumen.kpis.emisores_activos }}</div>
+      <div class="kpi-meta">
+        <strong>{{ resumen.kpis.emisores_en_portafolio }}</strong> en tu portafolio · {{ resumen.etl_status?.total_dias || 0 }} días históricos
+      </div>
+    </div>
+  </div>
+
+  <!-- Alerta informativa si el boletín de ese día fue descartado por la Compuerta de Calidad -->
+  <div *ngIf="resumen?.auditoria_dia && (resumen?.auditoria_dia?.estado === 'STALE_FECHA' || resumen?.auditoria_dia?.estado === 'STALE_HASH')"
+       class="quality-gate-notice">
+    <i class="bi bi-shield-check me-2"></i>
+    <span>
+      <strong>Compuerta de Calidad activa:</strong> El boletín <code>{{ resumen?.auditoria_dia?.archivo }}</code> fue descartado
+      ({{ resumen?.auditoria_dia?.observacion }}) — mostrando el cierre real capturado por el <strong>Agente 15:30</strong>.
+    </span>
+  </div>
+
+  <!-- Barra de Pestañas (Estilo SIPRO Esmeralda) -->
+  <div class="sipro-tabs-bar">
+    <button type="button" class="sipro-tab-btn" [class.active]="activeTab === 'mercado'" (click)="selectTab('mercado')">
+      <i class="bi bi-table me-1"></i> Mercado al Cierre ({{ filteredItems.length }})
+    </button>
+    <button type="button" class="sipro-tab-btn" [class.active]="activeTab === 'profundidad'" (click)="selectTab('profundidad')">
+      <i class="bi bi-bar-chart-steps me-1"></i> Profundidad e Histórico 2 Años
+      <span *ngIf="selectedSeb" class="tab-seb-chip ms-1">{{ selectedSeb }}</span>
+    </button>
+    <button type="button" class="sipro-tab-btn" [class.active]="activeTab === 'auditoria'" (click)="selectTab('auditoria')">
+      <i class="bi bi-shield-exclamation me-1"></i> Auditoría BVQ &amp; Alias
+    </button>
+  </div>
+
+  <!-- ==================== TAB 1: MERCADO AL CIERRE ==================== -->
+  <div *ngIf="activeTab === 'mercado'" class="sipro-panel">
+    <div class="filters-toolbar">
+      <div class="filter-toggle">
+        <input type="checkbox" class="form-check-input" id="chkPortafolio" [(ngModel)]="soloMiPortafolio">
+        <label for="chkPortafolio" class="form-check-label fw-semibold">Solo Mi Portafolio</label>
+      </div>
+
+      <select class="form-select form-select-sm filter-select" [(ngModel)]="filtroTipoValor">
+        <option *ngFor="let t of tiposValorOptions" [value]="t.value">{{ t.label }}</option>
+      </select>
+
+      <select class="form-select form-select-sm filter-select" [(ngModel)]="filtroSenal">
+        <option *ngFor="let s of senalesOptions" [value]="s.value">{{ s.label }}</option>
+      </select>
+
+      <div class="filter-search">
+        <i class="bi bi-search"></i>
+        <input type="text" class="form-control form-control-sm" [(ngModel)]="busquedaTexto" placeholder="Buscar SEB o emisor...">
+      </div>
+    </div>
+
+    <p-table [value]="filteredItems"
+             [loading]="loadingResumen"
+             [paginator]="true"
+             [rows]="25"
+             [rowsPerPageOptions]="[15, 25, 50]"
+             styleClass="p-datatable-sm p-datatable-gridlines libro-table"
+             responsiveLayout="scroll"
+             sortField="vol_total_usd"
+             [sortOrder]="-1">
+      <ng-template pTemplate="header">
+        <tr>
+          <th pSortableColumn="codigo_seb" style="width: 85px;">SEB <p-sortIcon field="codigo_seb"></p-sortIcon></th>
+          <th pSortableColumn="emisor_canonico" style="min-width: 210px;">Emisor / Clase <p-sortIcon field="emisor_canonico"></p-sortIcon></th>
+          <th pSortableColumn="precio_cierre" class="text-end" style="width: 95px;">Últ. Cierre <p-sortIcon field="precio_cierre"></p-sortIcon></th>
+          <th pSortableColumn="best_bid" class="text-end" style="width: 100px;">Best Bid <p-sortIcon field="best_bid"></p-sortIcon></th>
+          <th pSortableColumn="best_ask" class="text-end" style="width: 100px;">Best Ask <p-sortIcon field="best_ask"></p-sortIcon></th>
+          <th pSortableColumn="spread_pct" class="text-end" style="width: 85px;">Spread <p-sortIcon field="spread_pct"></p-sortIcon></th>
+          <th pSortableColumn="vol_bid_usd" class="text-end" style="width: 115px;">Vol. Demanda <p-sortIcon field="vol_bid_usd"></p-sortIcon></th>
+          <th pSortableColumn="vol_ask_usd" class="text-end" style="width: 115px;">Vol. Oferta <p-sortIcon field="vol_ask_usd"></p-sortIcon></th>
+          <th pSortableColumn="obi_pct" class="text-center" style="width: 135px;">Presión (OBI) <p-sortIcon field="obi_pct"></p-sortIcon></th>
+          <th style="width: 155px;">Señal Táctica</th>
+          <th class="text-center" style="width: 65px;">Ver</th>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="body" let-item>
+        <tr class="clickable-row" [class.portfolio-highlight]="item.en_portafolio" (click)="abrirDetalleEmisor(item)">
+          <td>
+            <span class="seb-code">{{ item.codigo_seb }}</span>
+            <span *ngIf="item.en_portafolio" class="portfolio-dot" pTooltip="En tu portafolio">★</span>
+          </td>
+          <td>
+            <div class="emisor-cell">
+              <span class="emisor-name">{{ item.emisor_canonico }}</span>
+              <span class="clase-chip" [class.pref]="item.tipo_valor === 'ACCIONES_PREFERIDAS'">
+                {{ item.tipo_valor === 'ACCIONES_PREFERIDAS' ? item.clase_etiqueta : getTipoValorLabel(item.tipo_valor) }}
+              </span>
+            </div>
+          </td>
+          <td class="text-end font-mono">
+            <div>{{ formatPrice(item.precio_cierre) }}</div>
+            <div class="cell-sub" *ngIf="item.fecha_ult_cierre">{{ item.fecha_ult_cierre }}</div>
+          </td>
+          <td class="text-end font-mono fw-semibold text-success">
+            <div>{{ formatPrice(item.best_bid) }}</div>
+            <div class="cell-sub" *ngIf="item.diff_bid_cierre_pct !== null"
+                 [ngClass]="item.diff_bid_cierre_pct >= 0 ? 'text-success' : 'text-muted'">
+              {{ item.diff_bid_cierre_pct > 0 ? '+' : '' }}{{ item.diff_bid_cierre_pct | number:'1.1-1' }}%
+            </div>
+          </td>
+          <td class="text-end font-mono fw-semibold text-danger">
+            <div>{{ formatPrice(item.best_ask) }}</div>
+            <div class="cell-sub" *ngIf="item.lote_minimo_ask !== null" pTooltip="Lote mínimo en oferta">
+              Mín: {{ formatQty(item.lote_minimo_ask) }}
+            </div>
+          </td>
+          <td class="text-end font-mono">
+            <span *ngIf="item.spread_pct !== null"
+                  class="spread-pill"
+                  [ngClass]="item.spread_pct <= 2 ? 'tight' : (item.spread_pct >= 10 ? 'wide' : 'mid')">
+              {{ item.spread_pct | number:'1.2-2' }}%
+            </span>
+            <span *ngIf="item.spread_pct === null" class="text-muted">—</span>
+          </td>
+          <td class="text-end font-mono">
+            <div class="fw-semibold text-success" *ngIf="item.vol_bid_usd > 0">{{ formatCurrency(item.vol_bid_usd, 0) }}</div>
+            <div class="text-muted" *ngIf="item.vol_bid_usd <= 0">—</div>
+            <div class="cell-sub" *ngIf="item.num_ordenes_bid > 0">{{ item.num_ordenes_bid }} órd.</div>
+          </td>
+          <td class="text-end font-mono">
+            <div class="fw-semibold text-danger" *ngIf="item.vol_ask_usd > 0">{{ formatCurrency(item.vol_ask_usd, 0) }}</div>
+            <div class="text-muted" *ngIf="item.vol_ask_usd <= 0">—</div>
+            <div class="cell-sub" *ngIf="item.num_ordenes_ask > 0">{{ item.num_ordenes_ask }} órd.</div>
+          </td>
+          <td>
+            <div class="obi-cell" *ngIf="item.obi_pct !== null">
+              <div class="obi-bar-track sm">
+                <div class="obi-bar-bid" [style.width.%]="item.obi_pct"></div>
+              </div>
+              <span class="obi-num">{{ item.obi_pct | number:'1.0-0' }}%</span>
+            </div>
+          </td>
+          <td>
+            <span class="senal-badge" [ngClass]="'senal-' + item.senal_severidad">{{ item.senal_texto }}</span>
+          </td>
+          <td class="text-center">
+            <button type="button" class="btn btn-xs btn-outline-success" (click)="$event.stopPropagation(); abrirDetalleEmisor(item)" pTooltip="Ver profundidad e histórico">
+              <i class="bi bi-graph-up"></i>
+            </button>
+          </td>
+        </tr>
+      </ng-template>
+
+      <ng-template pTemplate="emptymessage">
+        <tr>
+          <td colspan="11" class="text-center py-4 text-muted">
+            No existen órdenes para los filtros seleccionados.
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </div>
+
+  <!-- ==================== TAB 2: PROFUNDIDAD E HISTÓRICO ==================== -->
+  <div *ngIf="activeTab === 'profundidad'" class="sipro-panel">
+    <div class="detail-toolbar">
+      <div class="detail-selector">
+        <label class="small fw-semibold text-muted me-2">Título / Código SEB:</label>
+        <select class="form-select form-select-sm emisor-select" [(ngModel)]="selectedSeb" (change)="onEmisorChange()">
+          <option *ngFor="let e of emisoresOptions" [value]="e.value">{{ e.label }}</option>
+        </select>
+      </div>
+
+      <div class="range-pills">
+        <button *ngFor="let r of rangosDisponibles"
+                type="button"
+                class="range-pill-btn"
+                [class.active]="rangoHistorico === r"
+                (click)="cambiarRango(r)">
+          {{ r }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Resumen del emisor seleccionado -->
+    <div *ngIf="profundidad" class="emisor-summary-strip">
+      <div class="strip-item">
+        <span class="strip-lbl">Título</span>
+        <span class="strip-val">
+          <strong>{{ profundidad.codigo_seb }}</strong> · {{ profundidad.clase?.emisor_canonico }}
+          <span class="clase-chip ms-1" [class.pref]="profundidad.clase?.tipo_valor === 'ACCIONES_PREFERIDAS'">
+            {{ profundidad.clase?.clase_etiqueta || 'Ordinaria' }}
+          </span>
+        </span>
+      </div>
+      <div class="strip-item">
+        <span class="strip-lbl">Último Cierre / Bandas ±10%</span>
+        <span class="strip-val font-mono">
+          <strong>{{ formatPrice(profundidad.precio_cierre) }}</strong>
+          <span *ngIf="profundidad.banda_min && profundidad.banda_max" class="text-muted small ms-1">
+            ({{ formatPrice(profundidad.banda_min) }} – {{ formatPrice(profundidad.banda_max) }})
+          </span>
+        </span>
+      </div>
+      <div class="strip-item">
+        <span class="strip-lbl">Best Bid / Best Ask</span>
+        <span class="strip-val font-mono">
+          <span class="text-success fw-bold">{{ formatPrice(profundidad.resumen.best_bid) }}</span>
+          <span class="mx-1 text-muted">/</span>
+          <span class="text-danger fw-bold">{{ formatPrice(profundidad.resumen.best_ask) }}</span>
+          <span *ngIf="profundidad.resumen.spread_pct !== null" class="spread-pill mid ms-2">
+            {{ profundidad.resumen.spread_pct | number:'1.2-2' }}%
+          </span>
+        </span>
+      </div>
+      <div class="strip-item" *ngIf="profundidad.portafolio">
+        <span class="strip-lbl">Tu Posición Actual</span>
+        <span class="strip-val text-success fw-bold">
+          {{ formatQty(profundidad.portafolio.cantidad) }} acc. ({{ formatCurrency(profundidad.portafolio.valor_mercado, 0) }})
+        </span>
+      </div>
+    </div>
+
+    <!-- Escalera de Profundidad (Bid vs Ask) -->
+    <div class="ladder-grid" *ngIf="profundidad">
+      <div class="ladder-card">
+        <div class="ladder-header bid">
+          <span><i class="bi bi-arrow-up-circle-fill me-1"></i> Demandas (Compra) — {{ profundidad.fecha }}</span>
+          <strong>{{ formatCurrency(profundidad.resumen.vol_bid_usd, 0) }}</strong>
+        </div>
+        <div *ngIf="profundidad.demandas.length === 0" class="ladder-empty">Sin posturas de compra al cierre</div>
+        <table *ngIf="profundidad.demandas.length > 0" class="ladder-table">
+          <thead>
+            <tr>
+              <th>Bolsa</th>
+              <th class="text-end">Cantidad</th>
+              <th class="text-end">Precio</th>
+              <th class="text-end">Volumen USD</th>
+              <th class="text-end">Acumulado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let d of profundidad.demandas" class="ladder-row bid-row">
+              <td><span class="proc-pill">{{ d.procedencia || '—' }}</span></td>
+              <td class="text-end font-mono">{{ formatQty(d.cantidad) }}</td>
+              <td class="text-end font-mono fw-bold text-success">{{ formatPrice(d.precio) }}</td>
+              <td class="text-end font-mono">{{ formatCurrency(d.volumen_usd, 0) }}</td>
+              <td class="text-end font-mono ladder-bar-cell">
+                <div class="depth-fill bid" [style.width.%]="d.pct_barra"></div>
+                <span>{{ formatCurrency(d.acumulado_usd, 0) }}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="ladder-card">
+        <div class="ladder-header ask">
+          <span><i class="bi bi-arrow-down-circle-fill me-1"></i> Ofertas (Venta) — {{ profundidad.fecha }}</span>
+          <strong>{{ formatCurrency(profundidad.resumen.vol_ask_usd, 0) }}</strong>
+        </div>
+        <div *ngIf="profundidad.ofertas.length === 0" class="ladder-empty">Sin posturas de venta al cierre</div>
+        <table *ngIf="profundidad.ofertas.length > 0" class="ladder-table">
+          <thead>
+            <tr>
+              <th class="text-end">Precio</th>
+              <th class="text-end">Cantidad</th>
+              <th class="text-end">Lote Mín.</th>
+              <th class="text-end">Volumen USD</th>
+              <th class="text-end">Acumulado</th>
+              <th class="text-center">Bolsa</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let o of profundidad.ofertas" class="ladder-row ask-row">
+              <td class="text-end font-mono fw-bold text-danger">{{ formatPrice(o.precio) }}</td>
+              <td class="text-end font-mono">{{ formatQty(o.cantidad) }}</td>
+              <td class="text-end font-mono text-muted">{{ o.lote_minimo ? formatQty(o.lote_minimo) : '—' }}</td>
+              <td class="text-end font-mono">{{ formatCurrency(o.volumen_usd, 0) }}</td>
+              <td class="text-end font-mono ladder-bar-cell">
+                <div class="depth-fill ask" [style.width.%]="o.pct_barra"></div>
+                <span>{{ formatCurrency(o.acumulado_usd, 0) }}</span>
+              </td>
+              <td class="text-center"><span class="proc-pill">{{ o.procedencia || '—' }}</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Gráficos Históricos -->
+    <div class="charts-grid mt-3" *ngIf="historico">
+      <div class="chart-card full">
+        <div class="chart-card-title">
+          Evolución Best Bid / Best Ask vs Precio Real Negociado ({{ selectedSeb }} · {{ rangoHistorico }})
+        </div>
+        <div class="chart-box-lg">
+          <p-chart *ngIf="priceChartData" type="line" [data]="priceChartData" [options]="priceChartOptions" height="280px"></p-chart>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-card-title">Presión Compradora Diaria OBI % ({{ rangoHistorico }})</div>
+        <div class="chart-box-md">
+          <p-chart *ngIf="obiChartData" type="line" [data]="obiChartData" [options]="obiChartOptions" height="230px"></p-chart>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-card-title">Estacionalidad de Presión OBI: 2025 vs 2026 (Ciclo Dividendos)</div>
+        <div class="chart-box-md">
+          <p-chart *ngIf="estacionalidadChartData" type="bar" [data]="estacionalidadChartData" [options]="estacionalidadChartOptions" height="230px"></p-chart>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TAB 3: AUDITORÍA BVQ & ALIAS ==================== -->
+  <div *ngIf="activeTab === 'auditoria'" class="sipro-panel">
+    <div *ngIf="auditoria" class="audit-kpi-row mb-3">
+      <div class="audit-mini-kpi">
+        <span class="lbl">Confiabilidad Boletín BVQ</span>
+        <strong class="val text-success">{{ auditoria.kpis.confiabilidad_pct | number:'1.1-1' }}%</strong>
+        <span class="sub">{{ auditoria.kpis.validos }} válidos de {{ auditoria.kpis.total_boletines }}</span>
+      </div>
+      <div class="audit-mini-kpi">
+        <span class="lbl">Descartados (Repetidos)</span>
+        <strong class="val text-warning">{{ auditoria.kpis.stale_fecha + auditoria.kpis.stale_hash }}</strong>
+        <span class="sub">Fecha interna repetida / mismo hash</span>
+      </div>
+      <div class="audit-mini-kpi">
+        <span class="lbl">Inválidos / Vacíos</span>
+        <strong class="val text-danger">{{ auditoria.kpis.invalidos }}</strong>
+        <span class="sub">Sin filas válidas de Renta Variable</span>
+      </div>
+      <div class="audit-mini-kpi">
+        <span class="lbl">Aliases Sin Mapear</span>
+        <strong class="val" [ngClass]="auditoria.sin_mapear.length === 0 ? 'text-success' : 'text-danger'">
+          {{ auditoria.sin_mapear.length }}
+        </strong>
+        <span class="sub">Mapeo automático a código SEB</span>
+      </div>
+    </div>
+
+    <!-- Sección Alias sin mapear (solo si existe alguno) -->
+    <div *ngIf="auditoria && auditoria.sin_mapear.length > 0" class="unmapped-box mb-3">
+      <div class="fw-bold text-danger mb-2">
+        <i class="bi bi-exclamation-triangle-fill me-1"></i> Emisores pendientes de asignar Código SEB
+      </div>
+      <div *ngFor="let u of auditoria.sin_mapear" class="unmapped-row">
+        <div>
+          <strong>{{ u.emisor_raw }}</strong>
+          <span class="small text-muted ms-2">({{ u.ocurrencias }} órd. · {{ formatPrice(u.precio_min) }}–{{ formatPrice(u.precio_max) }})</span>
+        </div>
+        <div class="d-flex gap-2 align-items-center">
+          <select class="form-select form-select-sm" style="width: 260px;" [(ngModel)]="aliasSelectionMap[u.emisor_raw]">
+            <option value="">Seleccionar Código SEB...</option>
+            <option *ngFor="let c of auditoria.clases" [value]="c.codigo_seb">
+              {{ c.codigo_seb }} — {{ c.emisor_canonico }}
+            </option>
+          </select>
+          <button type="button" class="btn btn-sm btn-success"
+                  [disabled]="!aliasSelectionMap[u.emisor_raw] || savingAliasMap[u.emisor_raw]"
+                  (click)="guardarAliasManual(u.emisor_raw)">
+            Asignar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filtro de estado de auditoría -->
+    <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+      <div class="fw-semibold small text-muted">Historial de validación de boletines <code>ofertas-y-demandas_YYYY_MM_DD.xls</code></div>
+      <select class="form-select form-select-sm" style="width: 220px;" [(ngModel)]="filtroEstadoAudit">
+        <option value="TODOS">Todos los estados</option>
+        <option value="SOLO_ERRORES">Solo descartados (STALE / INVALIDO)</option>
+        <option value="VALIDO_ENRIQUECIDO">Válido Enriquecido (con Agente)</option>
+        <option value="VALIDO_CARGADO">Válido Cargado (Histórico)</option>
+      </select>
+    </div>
+
+    <p-table [value]="filteredAuditoriaRegistros"
+             [loading]="loadingAuditoria"
+             [paginator]="true"
+             [rows]="20"
+             styleClass="p-datatable-sm p-datatable-gridlines libro-table"
+             responsiveLayout="scroll">
+      <ng-template pTemplate="header">
+        <tr>
+          <th style="width: 110px;">Fecha Carpeta</th>
+          <th style="width: 110px;">Fecha Interna</th>
+          <th style="width: 120px;">Formato</th>
+          <th style="width: 165px;">Estado Compuerta</th>
+          <th class="text-end" style="width: 85px;">Filas RV</th>
+          <th class="text-end" style="width: 110px;">Cruce Agente</th>
+          <th>Observación</th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-r>
+        <tr>
+          <td class="font-mono fw-semibold">{{ r.fecha_carpeta }}</td>
+          <td class="font-mono" [ngClass]="r.fecha_interna && r.fecha_interna !== r.fecha_carpeta ? 'text-danger fw-bold' : ''">
+            {{ r.fecha_interna || '—' }}
+          </td>
+          <td class="small">{{ r.formato_detectado || '—' }}</td>
+          <td><span class="audit-badge" [ngClass]="getAuditBadgeClass(r.estado)">{{ r.estado }}</span></td>
+          <td class="text-end font-mono">{{ r.filas_rv }}</td>
+          <td class="text-end font-mono">
+            <span *ngIf="r.ordenes_agente > 0">{{ r.ordenes_cruzadas }} / {{ r.ordenes_agente }}</span>
+            <span *ngIf="!r.ordenes_agente" class="text-muted">—</span>
+          </td>
+          <td class="small text-muted">{{ r.observacion }}</td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </div>
+</div>

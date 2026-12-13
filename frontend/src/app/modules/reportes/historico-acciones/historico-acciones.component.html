@@ -12,17 +12,29 @@
     <div class="card-body py-2">
       <div class="row g-2 align-items-center">
         <!-- Empresa Selector -->
-        <div class="col-md-6 col-lg-4">
+        <div class="col-md-6 col-lg-5">
           <label class="form-label text-secondary small fw-bold">Empresa Emisora</label>
           <p-dropdown 
             [options]="empresas" 
             [(ngModel)]="selectedEmpresa" 
             (onChange)="onFiltersChange()" 
+            optionLabel="label"
+            optionValue="key"
             placeholder="Seleccione una empresa" 
             [filter]="true" 
-            filterBy="label"
+            filterBy="label,codigo_seb"
             [style]="{'width':'100%'}"
             styleClass="w-100 p-dropdown-sm">
+            <ng-template let-emp pTemplate="item">
+              <div class="d-flex align-items-center justify-content-between gap-2 w-100">
+                <span class="text-truncate">{{ emp.nombre_base }}</span>
+                <span *ngIf="emp.es_multiclase"
+                      class="clase-pill flex-shrink-0"
+                      [ngClass]="emp.tipo === 'ACCIONES PREFERIDAS' ? 'clase-pill-pref' : 'clase-pill-ord'">
+                  {{ emp.clase_etiqueta }}
+                </span>
+              </div>
+            </ng-template>
           </p-dropdown>
         </div>
 
@@ -52,7 +64,7 @@
           </div>
         </div>
 
-        <div class="col-md-2 col-lg-5 text-end mt-md-4 pt-md-2">
+        <div class="col-md-2 col-lg-4 text-end mt-md-4 pt-md-2">
           <button 
             class="btn btn-outline-success btn-sm border-2 fw-bold" 
             [disabled]="!hasData" 
@@ -226,7 +238,7 @@
 </div>
 
   <!-- Detalle Transacciones Dialog -->
-  <p-dialog [(visible)]="displayDetalleDialog" [modal]="true" [header]="selectedDetalleEmisor + ' (' + selectedDetalleFecha + ')'" [style]="{width: '700px'}" [breakpoints]="{'960px': '75vw', '640px': '95vw'}" styleClass="app-custom-modal">
+  <p-dialog [(visible)]="displayDetalleDialog" [modal]="true" [header]="selectedDetalleEmisor + ' (' + selectedDetalleFecha + ')'" [style]="{width: '780px'}" [breakpoints]="{'960px': '75vw', '640px': '95vw'}" styleClass="app-custom-modal">
     <div class="mt-2">
       <div *ngIf="detalleLoading" class="text-center p-4">
         <div class="spinner-border text-primary" role="status">
@@ -236,14 +248,16 @@
       <p-table *ngIf="!detalleLoading" [value]="detalleTransacciones" styleClass="p-datatable-sm p-datatable-striped p-datatable-gridlines" responsiveLayout="scroll">
         <ng-template pTemplate="header">
           <tr>
-            <th class="text-end" style="width: 20%">Cantidad</th>
-            <th class="text-end" style="width: 25%">Precio</th>
-            <th class="text-end" style="width: 25%">Valor Nominal</th>
-            <th class="text-end" style="width: 30%">Valor Efectivo</th>
+            <th style="width: 24%">Tipo</th>
+            <th class="text-end" style="width: 16%">Cantidad</th>
+            <th class="text-end" style="width: 20%">Precio</th>
+            <th class="text-end" style="width: 18%">Valor Nominal</th>
+            <th class="text-end" style="width: 22%">Valor Efectivo</th>
           </tr>
         </ng-template>
         <ng-template pTemplate="body" let-det>
           <tr>
+            <td><span class="small fw-semibold text-secondary">{{ det.tipo }}</span></td>
             <td class="text-end">{{ det.cantidad | number:'1.0-0' }}</td>
             <td class="text-end fw-semibold text-primary">{{ det.precio | currency:'USD':'symbol':'1.2-6' }}</td>
             <td class="text-end">{{ det.valor_nominal | currency:'USD' }}</td>
@@ -252,6 +266,7 @@
         </ng-template>
         <ng-template pTemplate="footer">
           <tr>
+            <td class="fw-bold text-secondary">Total</td>
             <td class="text-end fw-bold">{{ detalleTotalCantidad | number:'1.0-0' }}</td>
             <td class="text-end fw-bold text-primary">{{ detallePrecioPonderado | currency:'USD':'symbol':'1.2-6' }}</td>
             <td class="text-end"></td>
@@ -260,7 +275,7 @@
         </ng-template>
         <ng-template pTemplate="emptymessage">
           <tr>
-            <td colspan="4" class="text-center py-4">No se encontraron detalles para la fecha seleccionada.</td>
+            <td colspan="5" class="text-center py-4">No se encontraron detalles para la fecha seleccionada.</td>
           </tr>
         </ng-template>
       </p-table>

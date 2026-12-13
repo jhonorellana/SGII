@@ -55,11 +55,15 @@ export class SidebarComponent implements OnInit {
           icon: 'bi-receipt-cutoff',
           path: '/notas-credito/radar-oportunidades'
         },
-
         {
           title: 'Historial de acciones',
           icon: 'bi-clock-history',
           path: '/reportes/historico-acciones'
+        },
+        {
+          title: 'Libro de Órdenes (Ofertas/Dem.)',
+          icon: 'bi-layers-half',
+          path: '/renta-variable/libro-ordenes'
         },
         {
           title: 'Análisis Bolsa R. Variable',

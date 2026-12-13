@@ -250,6 +250,17 @@ export class BvqDownloaderService {
   ejecutarProcedimientos(): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/ejecutar-sps`, {});
   }
+
+  importarLibroOrdenes(fecha?: string): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/importar-libro-ordenes`, {
+      modo: fecha ? 'fecha' : 'pendientes',
+      fecha
+    });
+  }
+
+  getEstadoLibroOrdenes(): Observable<any> {
+    return this.http.get<any>(`${environment.apiUrl}/renta-variable/libro-ordenes/status`);
+  }
 }
 
 

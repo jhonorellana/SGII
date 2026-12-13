@@ -2,6 +2,19 @@ import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService, ApiResponse } from './api.service';
 
+export interface ShareIssuerOption {
+  key: string;
+  issuer_id: number;
+  label: string;
+  nombre_base: string;
+  codigo: string;
+  tipo: string | null;
+  nominal: number | null;
+  clase_etiqueta: string | null;
+  codigo_seb: string | null;
+  es_multiclase: boolean;
+}
+
 export interface SharesHistoryRecord {
   fecha: string;
   emisor: string;
@@ -69,9 +82,30 @@ export interface PortfolioShareItem {
 export class SharesHistoryService {
   constructor(private apiService: ApiService) {}
 
-  getHistorico(issuerId: number, year: number = 0): Observable<ApiResponse<SharesHistoryRecord[]>> {
+  getEmisores(): Observable<ApiResponse<ShareIssuerOption[]>> {
+    return this.apiService.get<ShareIssuerOption[]>(
+      'reportes/historico-acciones/emisores'
+    );
+  }
+
+  getHistorico(
+    issuerId: number,
+    year: number = 0,
+    tipo?: string | null,
+    nominal?: number | null
+  ): Observable<ApiResponse<SharesHistoryRecord[]>> {
+    const params = new URLSearchParams({
+      issuer: String(issuerId),
+      year: String(year)
+    });
+    if (tipo) {
+      params.set('tipo', tipo);
+    }
+    if (nominal !== null && nominal !== undefined) {
+      params.set('nominal', String(nominal));
+    }
     return this.apiService.get<SharesHistoryRecord[]>(
-      `reportes/historico-acciones?issuer=${issuerId}&year=${year}`
+      `reportes/historico-acciones?${params.toString()}`
     );
   }
 
@@ -81,9 +115,24 @@ export class SharesHistoryService {
     );
   }
 
-  getDetallesDiarios(issuerId: number, date: string): Observable<ApiResponse<ShareDetailRecord[]>> {
+  getDetallesDiarios(
+    issuerId: number,
+    date: string,
+    tipo?: string | null,
+    nominal?: number | null
+  ): Observable<ApiResponse<ShareDetailRecord[]>> {
+    const params = new URLSearchParams({
+      issuer: String(issuerId),
+      date
+    });
+    if (tipo) {
+      params.set('tipo', tipo);
+    }
+    if (nominal !== null && nominal !== undefined) {
+      params.set('nominal', String(nominal));
+    }
     return this.apiService.get<ShareDetailRecord[]>(
-      `reportes/historico-acciones/detalles?issuer=${issuerId}&date=${date}`
+      `reportes/historico-acciones/detalles?${params.toString()}`
     );
   }
 }

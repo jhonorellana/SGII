@@ -161,6 +161,7 @@ Route::get('reportes/recuperacion-anual', [App\Http\Controllers\API\Recuperacion
 Route::get('reportes/ganancia-anual', [App\Http\Controllers\API\GananciaAnualController::class, 'getGananciaAnual']);
 
 // Rutas de Reportes de Historial de Acciones
+Route::get('reportes/historico-acciones/emisores', [SharesHistoryController::class, 'getEmisores']);
 Route::get('reportes/historico-acciones', [SharesHistoryController::class, 'getHistoricoAcciones']);
 Route::get('reportes/historico-acciones/portafolio', [SharesHistoryController::class, 'getHistoricoPortafolio']);
 Route::get('reportes/historico-acciones/detalles', [SharesHistoryController::class, 'getDetallesDiarios']);
@@ -211,6 +212,7 @@ Route::post('bvq/importar-titularizaciones', [App\Http\Controllers\API\BvqDownlo
 Route::post('bvq/importar-vector', [App\Http\Controllers\API\BvqDownloaderController::class, 'importarVector']);
 Route::post('bvq/importar-notas-credito', [App\Http\Controllers\API\BvqDownloaderController::class, 'importarNotasCredito']);
 Route::post('bvq/importar-maximos-minimos', [App\Http\Controllers\API\BvqDownloaderController::class, 'importarMaximosMinimos']);
+Route::post('bvq/importar-libro-ordenes', [App\Http\Controllers\API\LibroOrdenesController::class, 'sync']);
 Route::post('bvq/generar-backup', [App\Http\Controllers\API\BvqDownloaderController::class, 'generarBackup']);
 Route::get('bvq/descargar-backup-file/{filename}', [App\Http\Controllers\API\BvqDownloaderController::class, 'descargarBackupFile']);
 Route::post('bvq/ejecutar-sps', [App\Http\Controllers\API\BvqDownloaderController::class, 'ejecutarProcedimientos']);
@@ -230,6 +232,15 @@ Route::post('dividendos/analizar-ia', [App\Http\Controllers\API\DividendAnalytic
 Route::get('renta-variable/maximos-minimos/emisores', [App\Http\Controllers\API\MaximosMinimosAnalyticsController::class, 'emisores']);
 Route::get('renta-variable/maximos-minimos/canal/{codigoSeb}', [App\Http\Controllers\API\MaximosMinimosAnalyticsController::class, 'canalHistorico']);
 Route::get('renta-variable/maximos-minimos/proyeccion/{codigoSeb}', [App\Http\Controllers\API\MaximosMinimosAnalyticsController::class, 'proyeccion']);
+
+// Rutas de Libro de Órdenes de Renta Variable (Ofertas y Demandas BVQ/BVG)
+Route::get('renta-variable/libro-ordenes/resumen', [App\Http\Controllers\API\LibroOrdenesController::class, 'resumen']);
+Route::get('renta-variable/libro-ordenes/profundidad/{codigoSeb}', [App\Http\Controllers\API\LibroOrdenesController::class, 'profundidad']);
+Route::get('renta-variable/libro-ordenes/historico/{codigoSeb}', [App\Http\Controllers\API\LibroOrdenesController::class, 'historico']);
+Route::get('renta-variable/libro-ordenes/auditoria', [App\Http\Controllers\API\LibroOrdenesController::class, 'auditoria']);
+Route::get('renta-variable/libro-ordenes/status', [App\Http\Controllers\API\LibroOrdenesController::class, 'status']);
+Route::post('renta-variable/libro-ordenes/sync', [App\Http\Controllers\API\LibroOrdenesController::class, 'sync']);
+Route::post('renta-variable/libro-ordenes/alias', [App\Http\Controllers\API\LibroOrdenesController::class, 'guardarAlias']);
 
 // Rutas de Radar de Renta Fija & Portafolio de Deuda (Mark-to-Market)
 Route::get('renta-fija/radar', [App\Http\Controllers\Api\FixedIncomeRadarController::class, 'getMarketRadar']);

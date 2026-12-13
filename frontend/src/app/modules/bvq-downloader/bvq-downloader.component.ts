@@ -37,6 +37,7 @@ export class BvqDownloaderComponent implements OnInit {
   loadingImportVector: boolean = false;
   loadingImportNotasCredito: boolean = false;
   loadingImportMaximosMinimos: boolean = false;
+  loadingImportLibroOrdenes: boolean = false;
   loadingDownloadMap: { [key: string]: boolean } = {};
   fechaSeleccionada: string = this.getFechaHoyLocal();
   autoImportAcciones: boolean = true;
@@ -50,6 +51,7 @@ export class BvqDownloaderComponent implements OnInit {
   autoImportVector: boolean = true;
   autoImportNotasCredito: boolean = true;
   autoImportMaximosMinimos: boolean = true;
+  autoImportLibroOrdenes: boolean = true;
   masterAutoImport: boolean = true;
 
   // Flujo Secuencial de Procesos (Checkboxes de selección)
@@ -243,6 +245,7 @@ export class BvqDownloaderComponent implements OnInit {
   lastImportVectorResult: any = null;
   lastImportNotasCreditoResult: any = null;
   lastImportMaximosMinimosResult: any = null;
+  lastImportLibroOrdenesResult: any = null;
   lastDateSharesInDb: string | null = null;
   lastDateBondsInDb: string | null = null;
   totalDividendsInDb: number = 0;
@@ -256,6 +259,8 @@ export class BvqDownloaderComponent implements OnInit {
   totalNotasCreditoInDb: number = 0;
   lastDateMaximosMinimosInDb: string | null = null;
   totalMaximosMinimosInDb: number = 0;
+  lastDateLibroOrdenesInDb: string | null = null;
+  totalLibroOrdenesInDb: number = 0;
   resumenNotasCreditoInDb: any = null;
   historial: BvqHistoryItem[] = [];
   error: string = '';
@@ -275,6 +280,7 @@ export class BvqDownloaderComponent implements OnInit {
     this.autoImportVector = value;
     this.autoImportNotasCredito = value;
     this.autoImportMaximosMinimos = value;
+    this.autoImportLibroOrdenes = value;
     this.guardarAjustes();
   }
 
@@ -318,6 +324,7 @@ export class BvqDownloaderComponent implements OnInit {
         autoImportVector: this.autoImportVector,
         autoImportNotasCredito: this.autoImportNotasCredito,
         autoImportMaximosMinimos: this.autoImportMaximosMinimos,
+        autoImportLibroOrdenes: this.autoImportLibroOrdenes,
         activeTab: this.activeTab,
         selectedLogFilter: this.selectedLogFilter,
         lastDownloadResult: this.lastDownloadResult,
@@ -331,7 +338,8 @@ export class BvqDownloaderComponent implements OnInit {
         lastImportTitularizacionesResult: this.lastImportTitularizacionesResult,
         lastImportVectorResult: this.lastImportVectorResult,
         lastImportNotasCreditoResult: this.lastImportNotasCreditoResult,
-        lastImportMaximosMinimosResult: this.lastImportMaximosMinimosResult
+        lastImportMaximosMinimosResult: this.lastImportMaximosMinimosResult,
+        lastImportLibroOrdenesResult: this.lastImportLibroOrdenesResult
       };
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(data));
     } catch (e) {
@@ -366,6 +374,7 @@ export class BvqDownloaderComponent implements OnInit {
         if (data.autoImportVector !== undefined) this.autoImportVector = data.autoImportVector;
         if (data.autoImportNotasCredito !== undefined) this.autoImportNotasCredito = data.autoImportNotasCredito;
         if (data.autoImportMaximosMinimos !== undefined) this.autoImportMaximosMinimos = data.autoImportMaximosMinimos;
+        if (data.autoImportLibroOrdenes !== undefined) this.autoImportLibroOrdenes = data.autoImportLibroOrdenes;
         if (data.activeTab) this.activeTab = data.activeTab;
         if (data.selectedLogFilter) this.selectedLogFilter = data.selectedLogFilter;
         if (data.lastDownloadResult) this.lastDownloadResult = data.lastDownloadResult;
@@ -380,6 +389,7 @@ export class BvqDownloaderComponent implements OnInit {
         if (data.lastImportVectorResult) this.lastImportVectorResult = data.lastImportVectorResult;
         if (data.lastImportNotasCreditoResult) this.lastImportNotasCreditoResult = data.lastImportNotasCreditoResult;
         if (data.lastImportMaximosMinimosResult) this.lastImportMaximosMinimosResult = data.lastImportMaximosMinimosResult;
+        if (data.lastImportLibroOrdenesResult) this.lastImportLibroOrdenesResult = data.lastImportLibroOrdenesResult;
       }
     } catch (e) {
       console.warn('Error al cargar la configuración de localStorage:', e);
@@ -391,6 +401,19 @@ export class BvqDownloaderComponent implements OnInit {
   ngOnInit(): void {
     this.cargarAjustesGuardados();
     this.cargarHistorial();
+    this.cargarEstadoLibroOrdenes();
+  }
+
+  cargarEstadoLibroOrdenes(): void {
+    this.bvqService.getEstadoLibroOrdenes().subscribe({
+      next: (res) => {
+        if (res?.success && res.data) {
+          this.lastDateLibroOrdenesInDb = res.data.ultima_fecha || null;
+          this.totalLibroOrdenesInDb = res.data.total_ordenes || 0;
+        }
+      },
+      error: () => {}
+    });
   }
 
   abrirLogModal(): void {
@@ -450,7 +473,8 @@ export class BvqDownloaderComponent implements OnInit {
       { modulo: 'Titularizaciones', tabla: 'titularizaciones_his', result: this.lastImportTitularizacionesResult },
       { modulo: 'Vector de Precios', tabla: 'vector_precio_diario, vector_curva_rendimiento', result: this.lastImportVectorResult },
       { modulo: 'Notas de Crédito (BVG)', tabla: 'notas_credito_his', result: this.lastImportNotasCreditoResult },
-      { modulo: 'Máximos y Mínimos (Acciones)', tabla: 'maximos_minimos_acciones', result: this.lastImportMaximosMinimosResult }
+      { modulo: 'Máximos y Mínimos (Acciones)', tabla: 'maximos_minimos_acciones', result: this.lastImportMaximosMinimosResult },
+      { modulo: 'Libro de Órdenes (Ofertas/Demandas)', tabla: 'rv_libro_ordenes', result: this.lastImportLibroOrdenesResult }
     ];
   }
 
@@ -515,6 +539,7 @@ export class BvqDownloaderComponent implements OnInit {
     this.lastImportVectorResult = null;
     this.lastImportNotasCreditoResult = null;
     this.lastImportMaximosMinimosResult = null;
+    this.lastImportLibroOrdenesResult = null;
     this.guardarAjustes();
   }
 
@@ -597,7 +622,8 @@ export class BvqDownloaderComponent implements OnInit {
           { nombre: 'Titularizaciones (titularizaciones_his)', activo: this.autoImportTitularizaciones, fn: () => this.bvqService.importarTitularizaciones(this.fechaSeleccionada), setRes: (d: any) => { this.lastImportTitularizacionesResult = d; if (d?.last_date_in_db) this.lastDateTitularizacionesInDb = d.last_date_in_db; }, setLoading: (v: boolean) => this.loadingImportTitularizaciones = v },
           { nombre: 'Vector de Precios (vector_precio_diario)', activo: this.autoImportVector, fn: () => this.bvqService.importarVector(this.fechaSeleccionada), setRes: (d: any) => { this.lastImportVectorResult = d; if (d?.last_date_in_db) this.lastDateVectorInDb = d.last_date_in_db; }, setLoading: (v: boolean) => this.loadingImportVector = v },
           { nombre: 'Notas de Crédito (notas_credito_his)', activo: this.autoImportNotasCredito, fn: () => this.bvqService.importarNotasCredito(this.fechaSeleccionada), setRes: (d: any) => { this.lastImportNotasCreditoResult = d; if (d?.last_date_in_db) this.lastDateNotasCreditoInDb = d.last_date_in_db; if (d?.total_in_db) this.totalNotasCreditoInDb = d.total_in_db; }, setLoading: (v: boolean) => this.loadingImportNotasCredito = v },
-          { nombre: 'Máximos y Mínimos Acciones (maximos_minimos_acciones)', activo: this.autoImportMaximosMinimos, fn: () => this.bvqService.importarMaximosMinimos(this.fechaSeleccionada), setRes: (d: any) => { this.lastImportMaximosMinimosResult = d; if (d?.last_date_in_db) this.lastDateMaximosMinimosInDb = d.last_date_in_db; if (d?.total_in_db) this.totalMaximosMinimosInDb = d.total_in_db; }, setLoading: (v: boolean) => this.loadingImportMaximosMinimos = v }
+          { nombre: 'Máximos y Mínimos Acciones (maximos_minimos_acciones)', activo: this.autoImportMaximosMinimos, fn: () => this.bvqService.importarMaximosMinimos(this.fechaSeleccionada), setRes: (d: any) => { this.lastImportMaximosMinimosResult = d; if (d?.last_date_in_db) this.lastDateMaximosMinimosInDb = d.last_date_in_db; if (d?.total_in_db) this.totalMaximosMinimosInDb = d.total_in_db; }, setLoading: (v: boolean) => this.loadingImportMaximosMinimos = v },
+          { nombre: 'Libro de Órdenes RV (rv_libro_ordenes)', activo: this.autoImportLibroOrdenes, fn: () => this.bvqService.importarLibroOrdenes(this.fechaSeleccionada), setRes: (d: any) => { this.lastImportLibroOrdenesResult = { success: true, imported_count: d?.ordenes_insertadas ?? 0, message: `${d?.ordenes_insertadas ?? 0} órdenes (${d?.dias_agente_1530 ? 'Agente 15:30' : 'Boletín'})` }; this.cargarEstadoLibroOrdenes(); }, setLoading: (v: boolean) => this.loadingImportLibroOrdenes = v }
         ];
 
         const modulosActivos = modulos.filter(m => m.activo);
@@ -1045,6 +1071,29 @@ export class BvqDownloaderComponent implements OnInit {
         this.loadingImportMaximosMinimos = false;
         console.error('Error al importar máximos y mínimos:', err);
         this.error = 'Ocurrió un error al procesar e importar los máximos y mínimos a la base de datos.';
+      }
+    });
+  }
+
+  ejecutarSoloImportacionLibroOrdenes(): void {
+    this.loadingImportLibroOrdenes = true;
+    this.error = '';
+
+    this.bvqService.importarLibroOrdenes(this.fechaSeleccionada).subscribe({
+      next: (res) => {
+        this.loadingImportLibroOrdenes = false;
+        const d = res?.data;
+        this.lastImportLibroOrdenesResult = {
+          success: !!res?.success,
+          imported_count: d?.ordenes_insertadas ?? 0,
+          message: res?.message || `${d?.ordenes_insertadas ?? 0} órdenes procesadas`
+        };
+        this.cargarEstadoLibroOrdenes();
+      },
+      error: (err) => {
+        this.loadingImportLibroOrdenes = false;
+        console.error('Error al importar Libro de Órdenes:', err);
+        this.error = 'Ocurrió un error al procesar e importar el Libro de Órdenes.';
       }
     });
   }

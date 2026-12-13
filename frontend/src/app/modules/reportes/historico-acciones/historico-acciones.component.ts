@@ -6,8 +6,7 @@ import { MultiSelectModule } from 'primeng/multiselect';
 import { ChartModule } from 'primeng/chart';
 import { TableModule } from 'primeng/table';
 import { DialogModule } from 'primeng/dialog';
-import { CatalogoService, CatalogoValor } from '../../../core/catalogo.service';
-import { SharesHistoryService, SharesHistoryRecord, ShareDetailRecord } from '../../../core/shares-history.service';
+import { SharesHistoryService, SharesHistoryRecord, ShareDetailRecord, ShareIssuerOption } from '../../../core/shares-history.service';
 import * as XLSX from 'xlsx';
 import 'chartjs-adapter-date-fns';
 import { es } from 'date-fns/locale';
@@ -55,9 +54,9 @@ Chart.register(
   styleUrls: ['./historico-acciones.component.css']
 })
 export class HistoricoAccionesComponent implements OnInit {
-  // Catalog options
-  empresas: any[] = [];
-  selectedEmpresa: any = null;
+  // Catalog options (emisores con desglose automático por clase/serie)
+  empresas: ShareIssuerOption[] = [];
+  selectedEmpresa: string | null = null;
 
   // Years options
   anos: any[] = [
@@ -129,7 +128,6 @@ export class HistoricoAccionesComponent implements OnInit {
   startOfMonthIndices: { label: string; index: number }[] = [];
 
   constructor(
-    private catalogoService: CatalogoService,
     private sharesHistoryService: SharesHistoryService,
     private cdr: ChangeDetectorRef
   ) {
@@ -205,26 +203,26 @@ export class HistoricoAccionesComponent implements OnInit {
     ];
   }
 
+  getSelectedEmpresaObj(): ShareIssuerOption | null {
+    if (!this.selectedEmpresa) return null;
+    return this.empresas.find(e => e.key === this.selectedEmpresa) || null;
+  }
+
   loadEmpresas(): void {
     this.loading = true;
-    this.catalogoService.getValoresByCodigo('EMIACC').subscribe({
-      next: (response: any) => {
-        const valores = response.data || response || [];
-        this.empresas = valores.map((val: CatalogoValor) => ({
-          label: val.nombre,
-          value: val.id_catalogo_valor,
-          codigo: val.codigo
-        })).sort((a: any, b: any) => a.label.localeCompare(b.label));
+    this.sharesHistoryService.getEmisores().subscribe({
+      next: (response) => {
+        this.empresas = response.data || [];
 
         // Seleccionar por defecto Banco Pichincha si existe
-        const pichincha = this.empresas.find(emp => 
-          emp.label.toUpperCase().includes('PICHINCHA') || 
+        const pichincha = this.empresas.find(emp =>
+          emp.nombre_base.toUpperCase().includes('PICHINCHA') ||
           (emp.codigo && emp.codigo.toUpperCase().includes('PICHINCHA'))
         );
         if (pichincha) {
-          this.selectedEmpresa = pichincha.value;
+          this.selectedEmpresa = pichincha.key;
         } else if (this.empresas.length > 0) {
-          this.selectedEmpresa = this.empresas[0].value;
+          this.selectedEmpresa = this.empresas[0].key;
         }
 
         this.loading = false;
@@ -240,11 +238,12 @@ export class HistoricoAccionesComponent implements OnInit {
   }
 
   loadHistorico(): void {
-    if (!this.selectedEmpresa) return;
+    const emp = this.getSelectedEmpresaObj();
+    if (!emp) return;
 
     this.loading = true;
     const yearQuery = Number(this.selectedAnio) === -1 ? 0 : this.selectedAnio;
-    this.sharesHistoryService.getHistorico(this.selectedEmpresa, yearQuery).subscribe({
+    this.sharesHistoryService.getHistorico(emp.issuer_id, yearQuery, emp.tipo, emp.nominal).subscribe({
       next: (response) => {
         this.historicoRecords = response.data || [];
         this.hasData = this.historicoRecords.length > 0;
@@ -495,7 +494,7 @@ export class HistoricoAccionesComponent implements OnInit {
             title: (tooltipItems: any[]) => {
               if (tooltipItems.length > 0) {
                 const raw = tooltipItems[0].raw;
-                const nombreEmpresa = this.empresas.find(e => e.value === this.selectedEmpresa)?.label || '';
+                const nombreEmpresa = this.getSelectedEmpresaObj()?.label || '';
                 
                 if (raw && raw.fecha) {
                   const parts = raw.fecha.split('-');
@@ -670,9 +669,14 @@ export class HistoricoAccionesComponent implements OnInit {
   exportarExcel(): void {
     if (this.historicoRecords.length === 0) return;
 
-    const nombreEmpresa = this.empresas.find(e => e.value === this.selectedEmpresa)?.label || 'Empresa';
+    const emp = this.getSelectedEmpresaObj();
+    const nombreEmpresa = emp?.label || 'Empresa';
     const anioTexto = Number(this.selectedAnio) === 0 ? 'Todos' : this.selectedAnio.toString();
-    const fileName = `Historial_Acciones_${nombreEmpresa.replace(/\s+/g, '_')}_${anioTexto}.xlsx`;
+    const safeName = nombreEmpresa
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9]+/g, '_')
+      .replace(/^_|_$/g, '');
+    const fileName = `Historial_Acciones_${safeName}_${anioTexto}.xlsx`;
 
     const dataExcel = this.historicoRecords.map(rec => ({
       'Fecha': rec.fecha,
@@ -783,7 +787,8 @@ export class HistoricoAccionesComponent implements OnInit {
 
   onRowSelect(event: any): void {
     const record = event.data as SharesHistoryRecord;
-    if (!this.selectedEmpresa || !record.fecha) return;
+    const emp = this.getSelectedEmpresaObj();
+    if (!emp || !record.fecha) return;
 
     // Use string manipulation to re-format date from DD/MM/YYYY back to YYYY-MM-DD for the API
     let apiDate = record.fecha;
@@ -795,7 +800,7 @@ export class HistoricoAccionesComponent implements OnInit {
     }
 
     this.selectedDetalleFecha = record.fecha;
-    this.selectedDetalleEmisor = record.emisor;
+    this.selectedDetalleEmisor = emp.es_multiclase ? emp.label : record.emisor;
     this.displayDetalleDialog = true;
     this.detalleLoading = true;
     this.detalleTransacciones = [];
@@ -803,7 +808,7 @@ export class HistoricoAccionesComponent implements OnInit {
     this.detalleTotalValorEfectivo = 0;
     this.detallePrecioPonderado = 0;
 
-    this.sharesHistoryService.getDetallesDiarios(this.selectedEmpresa, apiDate).subscribe({
+    this.sharesHistoryService.getDetallesDiarios(emp.issuer_id, apiDate, emp.tipo, emp.nominal).subscribe({
       next: (response) => {
         if (response.success && response.data) {
           this.detalleTransacciones = response.data;

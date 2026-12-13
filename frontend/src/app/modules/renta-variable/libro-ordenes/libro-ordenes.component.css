@@ -1,0 +1,722 @@
+.libro-ordenes-page {
+  padding: 16px 20px 28px;
+}
+
+/* Header institucional SIPRO Esmeralda */
+.libro-hero-header {
+  background: linear-gradient(135deg, #14532d 0%, #166534 55%, #15803d 100%);
+  color: #ffffff;
+  border-radius: 12px;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+  box-shadow: 0 4px 12px rgba(20, 83, 45, 0.16);
+}
+
+.hero-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hero-icon {
+  font-size: 1.75rem;
+  color: #86efac;
+}
+
+.hero-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.hero-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: #dcfce7;
+}
+
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fecha-picker-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hero-label {
+  font-size: 0.78rem;
+  color: #dcfce7;
+  margin: 0;
+}
+
+.fecha-select {
+  width: 138px;
+  background-color: #ffffff;
+  border: 1px solid #86efac;
+  font-weight: 600;
+  color: #14532d;
+}
+
+.fuente-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.fuente-pill.agente {
+  background-color: rgba(134, 239, 172, 0.22);
+  border: 1px solid #86efac;
+  color: #f0fdf4;
+}
+
+.fuente-pill.boletin {
+  background-color: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #f8fafc;
+}
+
+.btn-sync-hero {
+  background-color: #ffffff;
+  color: #14532d;
+  font-weight: 600;
+  border: none;
+  padding: 5px 12px;
+}
+
+.btn-sync-hero:hover:not(:disabled) {
+  background-color: #dcfce7;
+  color: #14532d;
+}
+
+/* KPIs */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 1100px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.kpi-card {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 12px 14px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.kpi-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.kpi-label {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.kpi-icon {
+  font-size: 1.05rem;
+}
+
+.kpi-value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #111827;
+  margin-top: 4px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.kpi-obi-tag {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #4b5563;
+}
+
+.kpi-meta {
+  font-size: 0.75rem;
+  color: #6b7280;
+  margin-top: 2px;
+}
+
+/* Barra de presión OBI */
+.obi-bar-track {
+  width: 100%;
+  height: 7px;
+  background-color: #fecaca;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.obi-bar-track.sm {
+  height: 6px;
+  flex: 1;
+}
+
+.obi-bar-bid {
+  height: 100%;
+  background-color: #16a34a;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+/* Aviso Quality Gate */
+.quality-gate-notice {
+  display: flex;
+  align-items: center;
+  background-color: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 0.8rem;
+  margin-bottom: 14px;
+}
+
+/* Pestañas SIPRO Esmeralda */
+.sipro-tabs-bar {
+  display: flex;
+  gap: 8px;
+  background-color: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+  padding: 6px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.sipro-tab-btn {
+  border: none;
+  background: transparent;
+  color: #166534;
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 7px 14px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sipro-tab-btn:hover {
+  background-color: #dcfce7;
+}
+
+.sipro-tab-btn.active {
+  background-color: #15803d;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(21, 128, 61, 0.25);
+}
+
+.tab-seb-chip {
+  background: rgba(255, 255, 255, 0.25);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.72rem;
+}
+
+/* Panel principal */
+.sipro-panel {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 14px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+}
+
+/* Filtros Tab 1 */
+.filters-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.filter-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  color: #14532d;
+}
+
+.filter-select {
+  width: 215px;
+  font-size: 0.82rem;
+}
+
+.filter-search {
+  position: relative;
+  margin-left: auto;
+  width: 230px;
+}
+
+.filter-search i {
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #9ca3af;
+  font-size: 0.8rem;
+}
+
+.filter-search input {
+  padding-left: 28px;
+  font-size: 0.82rem;
+}
+
+/* Tabla */
+:host ::ng-deep .libro-table .p-datatable-thead > tr > th {
+  background-color: #f0fdf4 !important;
+  color: #14532d !important;
+  font-size: 0.76rem !important;
+  font-weight: 700 !important;
+  padding: 8px 8px !important;
+}
+
+:host ::ng-deep .libro-table .p-datatable-tbody > tr > td {
+  font-size: 0.8rem !important;
+  padding: 6px 8px !important;
+  vertical-align: middle;
+}
+
+.clickable-row {
+  cursor: pointer;
+}
+
+.clickable-row:hover {
+  background-color: #f7fef9 !important;
+}
+
+.portfolio-highlight {
+  background-color: #f0fdf4 !important;
+}
+
+.seb-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  color: #14532d;
+  background: #dcfce7;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.76rem;
+}
+
+.portfolio-dot {
+  color: #d97706;
+  margin-left: 4px;
+  font-size: 0.85rem;
+}
+
+.emisor-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.emisor-name {
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.clase-chip {
+  font-size: 0.68rem;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f3f4f6;
+  color: #4b5563;
+  border: 1px solid #e5e7eb;
+}
+
+.clase-chip.pref {
+  background: #fef3c7;
+  color: #92400e;
+  border-color: #fcd34d;
+  font-weight: 600;
+}
+
+.font-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.cell-sub {
+  font-size: 0.69rem;
+  color: #6b7280;
+}
+
+.spread-pill {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.spread-pill.tight {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.spread-pill.mid {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.spread-pill.wide {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.obi-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.obi-num {
+  font-size: 0.74rem;
+  font-weight: 700;
+  width: 34px;
+  text-align: right;
+  color: #374151;
+}
+
+.senal-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.senal-success {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.senal-danger {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.senal-warning {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.senal-neutral {
+  background: #f3f4f6;
+  color: #4b5563;
+}
+
+/* Tab 2: Profundidad e Histórico */
+.detail-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.detail-selector {
+  display: flex;
+  align-items: center;
+}
+
+.emisor-select {
+  min-width: 340px;
+  font-weight: 600;
+}
+
+.range-pills {
+  display: flex;
+  gap: 4px;
+  background: #f3f4f6;
+  padding: 3px;
+  border-radius: 8px;
+}
+
+.range-pill-btn {
+  border: none;
+  background: transparent;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: 6px;
+  color: #4b5563;
+  cursor: pointer;
+}
+
+.range-pill-btn.active {
+  background: #15803d;
+  color: #ffffff;
+}
+
+.emisor-summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  background: #f7fef9;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+}
+
+.strip-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.strip-lbl {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  color: #6b7280;
+  font-weight: 600;
+}
+
+.strip-val {
+  font-size: 0.88rem;
+  color: #111827;
+}
+
+.ladder-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+@media (max-width: 960px) {
+  .ladder-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ladder-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.ladder-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.ladder-header.bid {
+  background: #f0fdf4;
+  color: #166534;
+  border-bottom: 1px solid #bbf7d0;
+}
+
+.ladder-header.ask {
+  background: #fef2f2;
+  color: #991b1b;
+  border-bottom: 1px solid #fecaca;
+}
+
+.ladder-empty {
+  padding: 20px;
+  text-align: center;
+  font-size: 0.82rem;
+  color: #9ca3af;
+}
+
+.ladder-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.79rem;
+}
+
+.ladder-table th {
+  background: #f9fafb;
+  padding: 6px 8px;
+  font-size: 0.72rem;
+  color: #6b7280;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.ladder-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.ladder-bar-cell {
+  position: relative;
+  min-width: 95px;
+}
+
+.ladder-bar-cell span {
+  position: relative;
+  z-index: 1;
+}
+
+.depth-fill {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  right: 0;
+  border-radius: 3px;
+  z-index: 0;
+}
+
+.depth-fill.bid {
+  background: rgba(22, 163, 74, 0.16);
+}
+
+.depth-fill.ask {
+  background: rgba(220, 38, 38, 0.15);
+}
+
+.proc-pill {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #f3f4f6;
+  color: #374151;
+}
+
+/* Charts */
+.charts-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+@media (max-width: 1000px) {
+  .charts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.chart-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 12px 14px;
+  background: #ffffff;
+}
+
+.chart-card.full {
+  grid-column: 1 / -1;
+}
+
+.chart-card-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #14532d;
+  margin-bottom: 8px;
+}
+
+/* Tab 3: Auditoría */
+.audit-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.audit-mini-kpi {
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.audit-mini-kpi .lbl {
+  font-size: 0.72rem;
+  color: #6b7280;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.audit-mini-kpi .val {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin: 2px 0;
+}
+
+.audit-mini-kpi .sub {
+  font-size: 0.72rem;
+  color: #6b7280;
+}
+
+.audit-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.badge-sipro-green {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.badge-sipro-neutral {
+  background: #f3f4f6;
+  color: #374151;
+}
+
+.badge-sipro-amber {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.badge-sipro-red {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.unmapped-box {
+  background: #fef2f2;
+  border: 1px solid #fca5a5;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.unmapped-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 1px solid #fecaca;
+}
