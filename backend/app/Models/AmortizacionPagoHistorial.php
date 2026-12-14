@@ -36,10 +36,10 @@ class AmortizacionPagoHistorial extends Model
         'descuento_pagado' => 'decimal:2',
         'total_pagado' => 'decimal:2',
         'saldo_restante' => 'decimal:2',
-        'fecha_pago' => 'date',
-        'fecha_compromiso' => 'date',
-        'fecha_creacion' => 'datetime',
-        'fecha_actualizacion' => 'datetime'
+        'fecha_pago' => 'date:Y-m-d',
+        'fecha_compromiso' => 'date:Y-m-d',
+        'fecha_creacion' => 'datetime:Y-m-d H:i:s',
+        'fecha_actualizacion' => 'datetime:Y-m-d H:i:s'
     ];
 
     public function inversion()

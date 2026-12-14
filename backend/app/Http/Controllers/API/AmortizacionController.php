@@ -470,7 +470,9 @@ class AmortizacionController extends Controller
     }
 
     /**
-     * Obtener el historial de pagos parciales/abonos de una amortización.
+     * Obtener el historial completo de pagos parciales/abonos de una amortización,
+     * recorriendo toda la cadena bidireccional (id_amortizacion_pagada <-> id_amortizacion_restante)
+     * para incluir abonos previos incluso si la cuota fue renumerada o tenía numero_cuota nulo.
      */
     public function obtenerHistorialPagos($id)
     {
@@ -482,20 +484,66 @@ class AmortizacionController extends Controller
             ], Response::HTTP_NOT_FOUND);
         }
 
-        $historial = AmortizacionPagoHistorial::with(['usuario'])
+        // Cargar todos los registros de historial de la misma inversión (o vinculados directamente a $id)
+        $candidatos = AmortizacionPagoHistorial::with(['usuario'])
             ->where(function ($q) use ($amortizacion, $id) {
-                $q->where('id_amortizacion_pagada', $id)
+                $q->where('id_inversion', $amortizacion->id_inversion)
+                  ->orWhere('id_amortizacion_pagada', $id)
                   ->orWhere('id_amortizacion_restante', $id);
-                if ($amortizacion->numero_cuota) {
-                    $q->orWhere(function ($sub) use ($amortizacion) {
-                        $sub->where('id_inversion', $amortizacion->id_inversion)
-                            ->where('numero_cuota', $amortizacion->numero_cuota);
-                    });
-                }
             })
             ->orderBy('fecha_pago', 'asc')
             ->orderBy('id_pago_historial', 'asc')
             ->get();
+
+        // Semilla inicial: la amortización actual y las de su mismo numero_cuota
+        $amortIdsRelacionados = [(int) $id => true];
+        $historialIdsIncluidos = [];
+
+        if ($amortizacion->numero_cuota) {
+            foreach ($candidatos as $row) {
+                if ((int) $row->id_inversion === (int) $amortizacion->id_inversion
+                    && $row->numero_cuota !== null
+                    && (int) $row->numero_cuota === (int) $amortizacion->numero_cuota) {
+                    $historialIdsIncluidos[(int) $row->id_pago_historial] = true;
+                    if ($row->id_amortizacion_pagada) {
+                        $amortIdsRelacionados[(int) $row->id_amortizacion_pagada] = true;
+                    }
+                    if ($row->id_amortizacion_restante) {
+                        $amortIdsRelacionados[(int) $row->id_amortizacion_restante] = true;
+                    }
+                }
+            }
+        }
+
+        // Recorrer la cadena bidireccional hasta punto fijo
+        $changed = true;
+        while ($changed) {
+            $changed = false;
+            foreach ($candidatos as $row) {
+                $hid = (int) $row->id_pago_historial;
+                if (isset($historialIdsIncluidos[$hid])) {
+                    continue;
+                }
+                $pagadaId = $row->id_amortizacion_pagada ? (int) $row->id_amortizacion_pagada : null;
+                $restanteId = $row->id_amortizacion_restante ? (int) $row->id_amortizacion_restante : null;
+
+                if (($pagadaId !== null && isset($amortIdsRelacionados[$pagadaId]))
+                    || ($restanteId !== null && isset($amortIdsRelacionados[$restanteId]))) {
+                    $historialIdsIncluidos[$hid] = true;
+                    if ($pagadaId !== null) {
+                        $amortIdsRelacionados[$pagadaId] = true;
+                    }
+                    if ($restanteId !== null) {
+                        $amortIdsRelacionados[$restanteId] = true;
+                    }
+                    $changed = true;
+                }
+            }
+        }
+
+        $historial = $candidatos
+            ->filter(fn($row) => isset($historialIdsIncluidos[(int) $row->id_pago_historial]))
+            ->values();
 
         return response()->json([
             'success' => true,

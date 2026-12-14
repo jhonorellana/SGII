@@ -37,6 +37,8 @@ import {
   providers: [MessageService]
 })
 export class LibroOrdenesComponent implements OnInit {
+  private readonly STORAGE_KEY = 'sipro_libro_ordenes_state';
+
   activeTab: 'mercado' | 'profundidad' | 'auditoria' = 'mercado';
 
   // Tab 1: Resumen diario
@@ -51,6 +53,11 @@ export class LibroOrdenesComponent implements OnInit {
   filtroTipoValor = 'TODOS';
   filtroSenal = 'TODAS';
   busquedaTexto = '';
+
+  // Estado de tabla Tab 1 (persistido)
+  mercadoRows = 25;
+  mercadoSortField = 'vol_total_usd';
+  mercadoSortOrder = -1;
 
   tiposValorOptions = [
     { label: 'Todos los tipos', value: 'TODOS' },
@@ -91,6 +98,7 @@ export class LibroOrdenesComponent implements OnInit {
   loadingAuditoria = false;
   auditoria: LibroOrdenesAuditoriaResponse | null = null;
   filtroEstadoAudit = 'TODOS';
+  auditoriaRows = 20;
   aliasSelectionMap: { [emisorRaw: string]: string } = {};
   savingAliasMap: { [emisorRaw: string]: boolean } = {};
 
@@ -100,8 +108,84 @@ export class LibroOrdenesComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.cargarEstadoPersistido();
     this.initChartOptions();
     this.loadResumen();
+    if (this.activeTab === 'auditoria') {
+      this.loadAuditoria();
+    }
+  }
+
+  guardarEstadoPersistido(): void {
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') return;
+    try {
+      const state = {
+        activeTab: this.activeTab,
+        soloMiPortafolio: this.soloMiPortafolio,
+        filtroTipoValor: this.filtroTipoValor,
+        filtroSenal: this.filtroSenal,
+        busquedaTexto: this.busquedaTexto,
+        mercadoRows: this.mercadoRows,
+        mercadoSortField: this.mercadoSortField,
+        mercadoSortOrder: this.mercadoSortOrder,
+        selectedSeb: this.selectedSeb,
+        rangoHistorico: this.rangoHistorico,
+        filtroEstadoAudit: this.filtroEstadoAudit,
+        auditoriaRows: this.auditoriaRows
+      };
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      console.warn('No se pudo guardar el estado de Libro de Órdenes:', e);
+    }
+  }
+
+  private cargarEstadoPersistido(): void {
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') return;
+    try {
+      const raw = localStorage.getItem(this.STORAGE_KEY);
+      if (!raw) return;
+      const s = JSON.parse(raw);
+      if (s.activeTab === 'mercado' || s.activeTab === 'profundidad' || s.activeTab === 'auditoria') {
+        this.activeTab = s.activeTab;
+      }
+      if (typeof s.soloMiPortafolio === 'boolean') this.soloMiPortafolio = s.soloMiPortafolio;
+      if (typeof s.filtroTipoValor === 'string') this.filtroTipoValor = s.filtroTipoValor;
+      if (typeof s.filtroSenal === 'string') this.filtroSenal = s.filtroSenal;
+      if (typeof s.busquedaTexto === 'string') this.busquedaTexto = s.busquedaTexto;
+      if (typeof s.mercadoRows === 'number' && s.mercadoRows > 0) this.mercadoRows = s.mercadoRows;
+      if (typeof s.mercadoSortField === 'string' && s.mercadoSortField) this.mercadoSortField = s.mercadoSortField;
+      if (s.mercadoSortOrder === 1 || s.mercadoSortOrder === -1) this.mercadoSortOrder = s.mercadoSortOrder;
+      if (typeof s.selectedSeb === 'string') this.selectedSeb = s.selectedSeb;
+      if (typeof s.rangoHistorico === 'string' && this.rangosDisponibles.includes(s.rangoHistorico)) {
+        this.rangoHistorico = s.rangoHistorico;
+      }
+      if (typeof s.filtroEstadoAudit === 'string') this.filtroEstadoAudit = s.filtroEstadoAudit;
+      if (typeof s.auditoriaRows === 'number' && s.auditoriaRows > 0) this.auditoriaRows = s.auditoriaRows;
+    } catch (e) {
+      console.warn('Error al restaurar el estado de Libro de Órdenes:', e);
+    }
+  }
+
+  onMercadoPage(event: any): void {
+    if (event?.rows) {
+      this.mercadoRows = event.rows;
+      this.guardarEstadoPersistido();
+    }
+  }
+
+  onMercadoSort(event: any): void {
+    if (event?.field) {
+      this.mercadoSortField = event.field;
+      this.mercadoSortOrder = event.order ?? -1;
+      this.guardarEstadoPersistido();
+    }
+  }
+
+  onAuditoriaPage(event: any): void {
+    if (event?.rows) {
+      this.auditoriaRows = event.rows;
+      this.guardarEstadoPersistido();
+    }
   }
 
   loadResumen(fecha?: string): void {
@@ -125,6 +209,14 @@ export class LibroOrdenesComponent implements OnInit {
           if (!this.selectedSeb && res.data.items.length > 0) {
             const firstPort = res.data.items.find(i => i.en_portafolio) || res.data.items[0];
             this.selectedSeb = firstPort.codigo_seb;
+          }
+
+          // Si el usuario regresó directamente a la pestaña de Profundidad, cargar sus datos
+          if (this.activeTab === 'profundidad' && this.selectedSeb) {
+            this.loadProfundidad(this.selectedSeb, this.fechaSeleccionada);
+            if (!this.historico || this.historico.codigo_seb !== this.selectedSeb) {
+              this.loadHistorico(this.selectedSeb, this.rangoHistorico);
+            }
           }
         }
       },
@@ -213,6 +305,7 @@ export class LibroOrdenesComponent implements OnInit {
 
   selectTab(tab: 'mercado' | 'profundidad' | 'auditoria'): void {
     this.activeTab = tab;
+    this.guardarEstadoPersistido();
     if (tab === 'profundidad' && this.selectedSeb) {
       this.loadProfundidad(this.selectedSeb, this.fechaSeleccionada);
       this.loadHistorico(this.selectedSeb, this.rangoHistorico);
@@ -224,18 +317,21 @@ export class LibroOrdenesComponent implements OnInit {
   abrirDetalleEmisor(item: LibroOrdenesResumenItem): void {
     this.selectedSeb = item.codigo_seb;
     this.activeTab = 'profundidad';
+    this.guardarEstadoPersistido();
     this.loadProfundidad(item.codigo_seb, this.fechaSeleccionada);
     this.loadHistorico(item.codigo_seb, this.rangoHistorico);
   }
 
   onEmisorChange(): void {
     if (!this.selectedSeb) return;
+    this.guardarEstadoPersistido();
     this.loadProfundidad(this.selectedSeb, this.fechaSeleccionada);
     this.loadHistorico(this.selectedSeb, this.rangoHistorico);
   }
 
   cambiarRango(rango: string): void {
     this.rangoHistorico = rango;
+    this.guardarEstadoPersistido();
     if (this.selectedSeb) {
       this.loadHistorico(this.selectedSeb, rango);
     }

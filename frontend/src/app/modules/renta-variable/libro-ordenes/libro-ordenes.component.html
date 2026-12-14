@@ -120,33 +120,37 @@
   <div *ngIf="activeTab === 'mercado'" class="sipro-panel">
     <div class="filters-toolbar">
       <div class="filter-toggle">
-        <input type="checkbox" class="form-check-input" id="chkPortafolio" [(ngModel)]="soloMiPortafolio">
+        <input type="checkbox" class="form-check-input" id="chkPortafolio" [(ngModel)]="soloMiPortafolio" (ngModelChange)="guardarEstadoPersistido()">
         <label for="chkPortafolio" class="form-check-label fw-semibold">Solo Mi Portafolio</label>
       </div>
 
-      <select class="form-select form-select-sm filter-select" [(ngModel)]="filtroTipoValor">
+      <select class="form-select form-select-sm filter-select" [(ngModel)]="filtroTipoValor" (ngModelChange)="guardarEstadoPersistido()">
         <option *ngFor="let t of tiposValorOptions" [value]="t.value">{{ t.label }}</option>
       </select>
 
-      <select class="form-select form-select-sm filter-select" [(ngModel)]="filtroSenal">
+      <select class="form-select form-select-sm filter-select" [(ngModel)]="filtroSenal" (ngModelChange)="guardarEstadoPersistido()">
         <option *ngFor="let s of senalesOptions" [value]="s.value">{{ s.label }}</option>
       </select>
 
       <div class="filter-search">
         <i class="bi bi-search"></i>
-        <input type="text" class="form-control form-control-sm" [(ngModel)]="busquedaTexto" placeholder="Buscar SEB o emisor...">
+        <input type="text" class="form-control form-control-sm" [(ngModel)]="busquedaTexto" (ngModelChange)="guardarEstadoPersistido()" placeholder="Buscar SEB o emisor...">
       </div>
     </div>
 
     <p-table [value]="filteredItems"
              [loading]="loadingResumen"
              [paginator]="true"
-             [rows]="25"
-             [rowsPerPageOptions]="[15, 25, 50]"
+             [(rows)]="mercadoRows"
+             [rowsPerPageOptions]="[15, 25, 50, 100]"
+             [showCurrentPageReport]="true"
+             currentPageReportTemplate="Mostrando {first} a {last} de {totalRecords} registros"
              styleClass="p-datatable-sm p-datatable-gridlines libro-table"
              responsiveLayout="scroll"
-             sortField="vol_total_usd"
-             [sortOrder]="-1">
+             [sortField]="mercadoSortField"
+             [sortOrder]="mercadoSortOrder"
+             (onPage)="onMercadoPage($event)"
+             (onSort)="onMercadoSort($event)">
       <ng-template pTemplate="header">
         <tr>
           <th pSortableColumn="codigo_seb" style="width: 85px;">SEB <p-sortIcon field="codigo_seb"></p-sortIcon></th>
@@ -451,7 +455,7 @@
     <!-- Filtro de estado de auditoría -->
     <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
       <div class="fw-semibold small text-muted">Historial de validación de boletines <code>ofertas-y-demandas_YYYY_MM_DD.xls</code></div>
-      <select class="form-select form-select-sm" style="width: 220px;" [(ngModel)]="filtroEstadoAudit">
+      <select class="form-select form-select-sm" style="width: 220px;" [(ngModel)]="filtroEstadoAudit" (ngModelChange)="guardarEstadoPersistido()">
         <option value="TODOS">Todos los estados</option>
         <option value="SOLO_ERRORES">Solo descartados (STALE / INVALIDO)</option>
         <option value="VALIDO_ENRIQUECIDO">Válido Enriquecido (con Agente)</option>
@@ -462,7 +466,11 @@
     <p-table [value]="filteredAuditoriaRegistros"
              [loading]="loadingAuditoria"
              [paginator]="true"
-             [rows]="20"
+             [(rows)]="auditoriaRows"
+             [rowsPerPageOptions]="[20, 50, 100]"
+             [showCurrentPageReport]="true"
+             currentPageReportTemplate="Mostrando {first} a {last} de {totalRecords} registros"
+             (onPage)="onAuditoriaPage($event)"
              styleClass="p-datatable-sm p-datatable-gridlines libro-table"
              responsiveLayout="scroll">
       <ng-template pTemplate="header">

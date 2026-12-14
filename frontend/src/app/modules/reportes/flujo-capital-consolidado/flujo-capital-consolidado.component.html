@@ -866,13 +866,13 @@
         <tbody>
           <tr *ngFor="let h of historialPagos; let i = index">
             <td class="text-center fw-bold">{{ i + 1 }}</td>
-            <td class="text-center fw-semibold text-primary">{{ h.fecha_pago }}</td>
-            <td class="text-end">{{ formatCurrency(h.capital_pagado) }}</td>
-            <td class="text-end">{{ formatCurrency(h.interes_pagado) }}</td>
-            <td class="text-end">{{ formatCurrency(h.descuento_pagado) }}</td>
-            <td class="text-end fw-bold text-success">{{ formatCurrency(h.total_pagado) }}</td>
-            <td class="text-end fw-bold text-danger">{{ formatCurrency(h.saldo_restante) }}</td>
-            <td class="text-center">{{ h.fecha_compromiso || '-' }}</td>
+            <td class="text-center fw-semibold text-primary text-nowrap">{{ h.fecha_pago ? (h.fecha_pago | slice:0:10) : '-' }}</td>
+            <td class="text-end text-nowrap">{{ formatCurrency(h.capital_pagado) }}</td>
+            <td class="text-end text-nowrap">{{ formatCurrency(h.interes_pagado) }}</td>
+            <td class="text-end text-nowrap">{{ formatCurrency(h.descuento_pagado) }}</td>
+            <td class="text-end fw-bold text-success text-nowrap">{{ formatCurrency(h.total_pagado) }}</td>
+            <td class="text-end fw-bold text-danger text-nowrap">{{ formatCurrency(h.saldo_restante) }}</td>
+            <td class="text-center text-nowrap">{{ h.fecha_compromiso ? (h.fecha_compromiso | slice:0:10) : '-' }}</td>
             <td>
               <span *ngIf="h.observacion" class="fw-semibold text-dark">{{ h.observacion }}</span>
               <span *ngIf="!h.observacion" class="text-muted fst-italic">Sin observación</span>
