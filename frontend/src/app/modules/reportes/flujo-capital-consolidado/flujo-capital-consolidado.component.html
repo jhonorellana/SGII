@@ -74,20 +74,50 @@
             </p-dropdown>
           </div>
           <div class="col-auto">
-            <label for="id_emisor" class="form-label d-block">Emisor</label>
-            <p-dropdown
-              id="id_emisor"
+            <div class="d-flex align-items-center justify-content-between mb-1 gap-2">
+              <label for="emisores_seleccionados" class="form-label mb-0">Emisor</label>
+              <div class="emisor-mode-toggle" role="group" aria-label="Modo de filtro de emisores">
+                <button
+                  type="button"
+                  class="mode-btn"
+                  [class.active-include]="modoFiltroEmisor === 'incluir'"
+                  (click)="setModoFiltroEmisor('incluir')"
+                  title="Mostrar solo los emisores seleccionados">
+                  Incluir
+                </button>
+                <button
+                  type="button"
+                  class="mode-btn"
+                  [class.active-exclude]="modoFiltroEmisor === 'excluir'"
+                  (click)="setModoFiltroEmisor('excluir')"
+                  title="Mostrar todos los emisores excepto los seleccionados">
+                  Excluir
+                </button>
+              </div>
+            </div>
+            <p-multiSelect
+              id="emisores_seleccionados"
               [options]="emisores"
               optionLabel="nombre"
               optionValue="id_emisor"
-              formControlName="id_emisor"
-              [showClear]="true"
+              formControlName="emisores_seleccionados"
               [filter]="true"
               filterBy="nombre"
-              placeholder="Todos"
-              styleClass="w-full"
-              [ngStyle]="{'width': '180px'}">
-            </p-dropdown>
+              filterPlaceHolder="Buscar emisor..."
+              [showToggleAll]="true"
+              [showClear]="true"
+              appendTo="body"
+              [placeholder]="modoFiltroEmisor === 'excluir' ? 'Ninguno excluido (Todos)' : 'Todos'"
+              [styleClass]="modoFiltroEmisor === 'excluir' && getEmisoresSeleccionadosIds().length > 0 ? 'w-full emisor-ms-exclude' : 'w-full emisor-ms'"
+              [ngStyle]="{'width': '250px'}">
+              <ng-template let-value pTemplate="selectedItems">
+                <span class="emisor-summary-text"
+                      [class.text-exclude]="modoFiltroEmisor === 'excluir' && getEmisoresSeleccionadosIds().length > 0"
+                      [class.text-include]="modoFiltroEmisor === 'incluir' && getEmisoresSeleccionadosIds().length > 0 && getEmisoresSeleccionadosIds().length < emisores.length">
+                  {{ getResumenFiltroEmisor() }}
+                </span>
+              </ng-template>
+            </p-multiSelect>
           </div>
           <div class="col-auto d-flex align-items-end gap-2">
             <button
@@ -116,6 +146,29 @@
               class="p-button-danger"
               (click)="exportarPDF()"
               [disabled]="flujoCapital.length === 0">
+            </button>
+          </div>
+        </div>
+
+        <!-- Resumen visual de emisores incluidos/excluidos -->
+        <div *ngIf="getEmisoresSeleccionadosDetalle().length > 0 && (modoFiltroEmisor === 'excluir' || getEmisoresSeleccionadosIds().length < emisores.length)"
+             class="emisor-chips-bar mb-3"
+             [class.emisor-chips-exclude]="modoFiltroEmisor === 'excluir'">
+          <span class="chips-label">
+            <i class="bi" [ngClass]="modoFiltroEmisor === 'excluir' ? 'bi-dash-circle-fill text-danger' : 'bi-funnel-fill text-success'"></i>
+            {{ modoFiltroEmisor === 'excluir' ? 'Excluyendo emisores (' + getEmisoresSeleccionadosDetalle().length + '):' : 'Solo emisores (' + getEmisoresSeleccionadosDetalle().length + '):' }}
+          </span>
+          <div class="chips-list">
+            <span *ngFor="let em of getEmisoresSeleccionadosDetalle()"
+                  class="emisor-chip"
+                  [class.chip-exclude]="modoFiltroEmisor === 'excluir'">
+              {{ em.nombre }}
+              <button type="button" class="chip-remove" (click)="quitarEmisorSeleccionado(em.id_emisor)" title="Quitar">
+                &times;
+              </button>
+            </span>
+            <button type="button" class="btn-limpiar-chips" (click)="limpiarFiltroEmisores()">
+              Limpiar
             </button>
           </div>
         </div>

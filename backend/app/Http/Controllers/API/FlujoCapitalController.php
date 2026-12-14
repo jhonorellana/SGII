@@ -20,6 +20,13 @@ class FlujoCapitalController extends Controller
         $idGrupoFamiliar = $request->input('id_grupo_familiar');
         $idPropietario = $request->input('id_propietario');
         $idEmisor = $request->input('id_emisor');
+        $emisoresIncluir = $this->parseIdList($request->input('emisores_incluir'));
+        $emisoresExcluir = $this->parseIdList($request->input('emisores_excluir'));
+
+        // Compatibilidad con id_emisor único cuando no se envían listas
+        if (empty($emisoresIncluir) && $idEmisor !== null && $idEmisor !== '') {
+            $emisoresIncluir = [(int) $idEmisor];
+        }
 
         // Validar fechas
         if (!$fechaInicio || !$fechaFin) {
@@ -38,20 +45,39 @@ class FlujoCapitalController extends Controller
         }
 
         try {
+            // Si hay exactamente 1 emisor a incluir (y no hay exclusiones), delegar al SP directamente
+            $spIdEmisor = (count($emisoresIncluir) === 1 && empty($emisoresExcluir))
+                ? $emisoresIncluir[0]
+                : null;
+
             // Ejecutar stored procedure
             $resultados = DB::select('CALL SP_FLUJO_CAPITAL_CONSOLIDADO(?, ?, ?, ?, ?)', [
                 $fechaInicio,
                 $fechaFin,
                 $idGrupoFamiliar,
                 $idPropietario,
-                $idEmisor
+                $spIdEmisor
             ]);
 
-            // Formatear resultados
+            $incluirMap = !empty($emisoresIncluir) ? array_flip($emisoresIncluir) : null;
+            $excluirMap = !empty($emisoresExcluir) ? array_flip($emisoresExcluir) : null;
+
+            // Formatear y filtrar resultados por emisores incluidos/excluidos
             $flujoCapital = [];
             $total = null;
 
             foreach ($resultados as $row) {
+                $rowIdEmisor = isset($row->id_emisor) ? (int) $row->id_emisor : null;
+
+                if ($row->empresa !== 'TOTAL') {
+                    if ($incluirMap !== null && ($rowIdEmisor === null || !isset($incluirMap[$rowIdEmisor]))) {
+                        continue;
+                    }
+                    if ($excluirMap !== null && $rowIdEmisor !== null && isset($excluirMap[$rowIdEmisor])) {
+                        continue;
+                    }
+                }
+
                 $flujoCapital[] = [
                     'fecha' => $row->fecha,
                     'propietario' => $row->propietario,
@@ -64,7 +90,7 @@ class FlujoCapitalController extends Controller
                     'descuento_moroso' => (float) $row->descuento_moroso,
                     'total' => (float) $row->total,
                     'id_propietario' => isset($row->id_propietario) ? (int) $row->id_propietario : null,
-                    'id_emisor' => isset($row->id_emisor) ? (int) $row->id_emisor : null
+                    'id_emisor' => $rowIdEmisor
                 ];
 
                 // Guardar la fila de totales para separarla
@@ -108,6 +134,12 @@ class FlujoCapitalController extends Controller
         $fecha = $request->input('fecha');
         $idPropietario = $request->input('id_propietario');
         $idEmisor = $request->input('id_emisor');
+        $emisoresIncluir = $this->parseIdList($request->input('emisores_incluir'));
+        $emisoresExcluir = $this->parseIdList($request->input('emisores_excluir'));
+
+        if (empty($emisoresIncluir) && $idEmisor !== null && $idEmisor !== '') {
+            $emisoresIncluir = [(int) $idEmisor];
+        }
 
         if (!$fecha) {
             return response()->json([
@@ -159,9 +191,16 @@ class FlujoCapitalController extends Controller
                 $params[] = $idPropietario;
             }
 
-            if ($idEmisor) {
-                $query .= " AND e.id_emisor = ?";
-                $params[] = $idEmisor;
+            if (!empty($emisoresIncluir)) {
+                $placeholders = implode(',', array_fill(0, count($emisoresIncluir), '?'));
+                $query .= " AND e.id_emisor IN ({$placeholders})";
+                $params = array_merge($params, $emisoresIncluir);
+            }
+
+            if (!empty($emisoresExcluir)) {
+                $placeholders = implode(',', array_fill(0, count($emisoresExcluir), '?'));
+                $query .= " AND e.id_emisor NOT IN ({$placeholders})";
+                $params = array_merge($params, $emisoresExcluir);
             }
 
             $idGrupoFamiliar = $request->input('id_grupo_familiar');
@@ -224,6 +263,27 @@ class FlujoCapitalController extends Controller
         // Por ahora retornamos los datos para que el frontend los procese
         // En el futuro se puede implementar con DOMPDF o similar
         return $this->getFlujoCapital($request);
+    }
+
+    /**
+     * Convierte una lista de IDs (array o cadena separada por comas) en enteros positivos únicos
+     */
+    private function parseIdList($value): array
+    {
+        if ($value === null || $value === '') {
+            return [];
+        }
+
+        $items = is_array($value) ? $value : explode(',', (string) $value);
+        $ids = [];
+        foreach ($items as $item) {
+            $trimmed = trim((string) $item);
+            if ($trimmed !== '' && ctype_digit($trimmed) && (int) $trimmed > 0) {
+                $ids[] = (int) $trimmed;
+            }
+        }
+
+        return array_values(array_unique($ids));
     }
 
     /**

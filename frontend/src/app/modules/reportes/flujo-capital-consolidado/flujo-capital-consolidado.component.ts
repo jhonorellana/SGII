@@ -1,7 +1,7 @@
 import { Component, OnInit, OnChanges, SimpleChanges, Input } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { MessageService } from 'primeng/api';
-import { FlujoCapitalService } from '../../../core/flujo-capital.service';
+import { FlujoCapitalService, FlujoCapitalFilterParams } from '../../../core/flujo-capital.service';
 import { GrupoFamiliarService } from '../../../core/grupo-familiar.service';
 import { PersonaService } from '../../../core/persona.service';
 import { AuthService } from '../../../core/auth.service';
@@ -14,6 +14,7 @@ import { ReactiveFormsModule, FormsModule } from '@angular/forms';
 import { ToastModule } from 'primeng/toast';
 import { ButtonModule } from 'primeng/button';
 import { DropdownModule } from 'primeng/dropdown';
+import { MultiSelectModule } from 'primeng/multiselect';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { CalendarModule } from 'primeng/calendar';
 import { DialogModule } from 'primeng/dialog';
@@ -51,6 +52,7 @@ export interface FlujoCapitalItem {
     ToastModule,
     ButtonModule,
     DropdownModule,
+    MultiSelectModule,
     ProgressSpinnerModule,
     CalendarModule,
     DialogModule,
@@ -141,6 +143,7 @@ export class FlujoCapitalConsolidadoComponent implements OnInit, OnChanges {
   gruposFamiliares: any[] = [];
   personas: any[] = [];
   emisores: any[] = [];
+  modoFiltroEmisor: 'incluir' | 'excluir' = 'incluir';
 
   constructor(
     private fb: FormBuilder,
@@ -161,12 +164,13 @@ export class FlujoCapitalConsolidadoComponent implements OnInit, OnChanges {
     this.loadInitialData();
 
     if (this.isModal && this.paramsModal) {
+      this.modoFiltroEmisor = 'incluir';
       this.reporteForm.patchValue({
         fecha_inicio: new Date(this.paramsModal.fecha_inicio + 'T00:00:00'),
         fecha_fin: new Date(this.paramsModal.fecha_fin + 'T00:00:00'),
         id_grupo_familiar: this.paramsModal.id_grupo_familiar,
         id_propietario: this.paramsModal.id_propietario,
-        id_emisor: this.paramsModal.id_emisor || null
+        emisores_seleccionados: this.paramsModal.id_emisor ? [Number(this.paramsModal.id_emisor)] : []
       });
       // Delay so form updates properly
       setTimeout(() => {
@@ -183,25 +187,77 @@ export class FlujoCapitalConsolidadoComponent implements OnInit, OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['paramsModal'] && !changes['paramsModal'].firstChange && this.paramsModal) {
       if (this.reporteForm) {
+        this.modoFiltroEmisor = 'incluir';
         this.reporteForm.patchValue({
           fecha_inicio: new Date(this.paramsModal.fecha_inicio + 'T00:00:00'),
           fecha_fin: new Date(this.paramsModal.fecha_fin + 'T00:00:00'),
           id_grupo_familiar: this.paramsModal.id_grupo_familiar,
           id_propietario: this.paramsModal.id_propietario,
-          id_emisor: this.paramsModal.id_emisor || null
+          emisores_seleccionados: this.paramsModal.id_emisor ? [Number(this.paramsModal.id_emisor)] : []
         });
       }
       this.generarReporte();
     }
   }
 
-  getFilterParams(): {
-    fecha_inicio: string;
-    fecha_fin: string;
-    id_grupo_familiar?: number | null;
-    id_propietario?: number | null;
-    id_emisor?: number | null;
-  } {
+  setModoFiltroEmisor(modo: 'incluir' | 'excluir'): void {
+    if (this.modoFiltroEmisor === modo) return;
+    this.modoFiltroEmisor = modo;
+    // Si ya hay emisores seleccionados y datos cargados, refrescar para que el resultado refleje el cambio de modo
+    if (this.getEmisoresSeleccionadosIds().length > 0 && !this.loading) {
+      this.generarReporte();
+    }
+  }
+
+  getEmisoresSeleccionadosIds(): number[] {
+    const val = this.reporteForm?.get('emisores_seleccionados')?.value;
+    if (!Array.isArray(val)) return [];
+    return val.map((v: any) => Number(v)).filter((v: number) => !isNaN(v) && v > 0);
+  }
+
+  getEmisoresSeleccionadosDetalle(): Array<{ id_emisor: number; nombre: string }> {
+    const ids = new Set(this.getEmisoresSeleccionadosIds());
+    if (ids.size === 0) return [];
+    return this.emisores.filter(e => ids.has(Number(e.id_emisor)));
+  }
+
+  quitarEmisorSeleccionado(idEmisor: number): void {
+    const actuales = this.getEmisoresSeleccionadosIds().filter(id => id !== Number(idEmisor));
+    this.reporteForm.get('emisores_seleccionados')?.setValue(actuales);
+    if (!this.loading) {
+      this.generarReporte();
+    }
+  }
+
+  limpiarFiltroEmisores(): void {
+    this.reporteForm.get('emisores_seleccionados')?.setValue([]);
+    if (!this.loading) {
+      this.generarReporte();
+    }
+  }
+
+  getResumenFiltroEmisor(): string {
+    const ids = this.getEmisoresSeleccionadosIds();
+    if (ids.length === 0) {
+      return 'Todos';
+    }
+    const detalle = this.getEmisoresSeleccionadosDetalle();
+    if (this.modoFiltroEmisor === 'excluir') {
+      if (detalle.length === 1) {
+        return `Todos excepto: ${detalle[0].nombre}`;
+      }
+      return `Todos excepto ${ids.length} emisores`;
+    }
+    if (this.emisores.length > 0 && ids.length === this.emisores.length) {
+      return 'Todos';
+    }
+    if (detalle.length === 1) {
+      return detalle[0].nombre;
+    }
+    return `${ids.length} emisores seleccionados`;
+  }
+
+  getFilterParams(): FlujoCapitalFilterParams {
     const fechaInicioVal = (this.isModal && this.paramsModal?.fecha_inicio)
       ? this.paramsModal.fecha_inicio
       : this.reporteForm?.get('fecha_inicio')?.value;
@@ -214,17 +270,29 @@ export class FlujoCapitalConsolidadoComponent implements OnInit, OnChanges {
     const idProp = (this.isModal && this.paramsModal?.id_propietario !== undefined)
       ? this.paramsModal.id_propietario
       : this.reporteForm?.get('id_propietario')?.value;
-    const idEmisor = (this.isModal && this.paramsModal?.id_emisor !== undefined)
-      ? this.paramsModal.id_emisor
-      : this.reporteForm?.get('id_emisor')?.value;
 
-    return {
+    const params: FlujoCapitalFilterParams = {
       fecha_inicio: this.formatDate(fechaInicioVal),
       fecha_fin: this.formatDate(fechaFinVal),
       id_grupo_familiar: idGrupo ? Number(idGrupo) : null,
-      id_propietario: idProp ? Number(idProp) : null,
-      id_emisor: idEmisor ? Number(idEmisor) : null
+      id_propietario: idProp ? Number(idProp) : null
     };
+
+    if (this.isModal && this.paramsModal?.id_emisor !== undefined) {
+      params.id_emisor = this.paramsModal.id_emisor ? Number(this.paramsModal.id_emisor) : null;
+      return params;
+    }
+
+    const selectedIds = this.getEmisoresSeleccionadosIds();
+    if (selectedIds.length > 0) {
+      if (this.modoFiltroEmisor === 'excluir') {
+        params.emisores_excluir = selectedIds;
+      } else if (this.emisores.length === 0 || selectedIds.length < this.emisores.length) {
+        params.emisores_incluir = selectedIds;
+      }
+    }
+
+    return params;
   }
 
   inicializarAmortizacionForm(): void {
@@ -251,7 +319,7 @@ export class FlujoCapitalConsolidadoComponent implements OnInit, OnChanges {
       fecha_fin: [fechaFin, Validators.required],
       id_grupo_familiar: [null],
       id_propietario: [null],
-      id_emisor: [null]
+      emisores_seleccionados: [[] as number[]]
     });
   }
 
@@ -690,9 +758,13 @@ export class FlujoCapitalConsolidadoComponent implements OnInit, OnChanges {
         { align: 'center' }
       );
 
-      // Agregar período
+      // Agregar período y filtro de emisores si aplica
       doc.setFontSize(12);
-      doc.text(`Período: ${params.fecha_inicio} - ${params.fecha_fin}`, 148, 25, { align: 'center' });
+      const resumenEmisor = this.getResumenFiltroEmisor();
+      const periodoTexto = resumenEmisor && resumenEmisor !== 'Todos'
+        ? `Período: ${params.fecha_inicio} - ${params.fecha_fin}  |  Emisores: ${resumenEmisor}`
+        : `Período: ${params.fecha_inicio} - ${params.fecha_fin}`;
+      doc.text(periodoTexto, 148, 25, { align: 'center' });
 
       // Configurar estilos base de la tabla
       const tableStyles = {
@@ -952,10 +1024,14 @@ export class FlujoCapitalConsolidadoComponent implements OnInit, OnChanges {
 
   // Método para mostrar el detalle de una fila en la pestaña Consolidado por Día
   mostrarDetalleDiario(item: FlujoCapitalItem): void {
+    const filterParams = this.getFilterParams();
+    const resumenEmisor = this.getResumenFiltroEmisor();
     this.detalleSeleccionado = {
       ...item,
       propietario: item.propietario && item.propietario !== 'Varios' ? item.propietario : 'Todos (Consolidado por Día)',
-      empresa: item.empresa && item.empresa !== 'Varias' ? item.empresa : 'Todas (Consolidado por Día)'
+      empresa: resumenEmisor !== 'Todos'
+        ? resumenEmisor
+        : (item.empresa && item.empresa !== 'Varias' ? item.empresa : 'Todas (Consolidado por Día)')
     };
     this.loadingDetalle = true;
     this.mostrarModalDetalle = true;
@@ -964,14 +1040,15 @@ export class FlujoCapitalConsolidadoComponent implements OnInit, OnChanges {
       fecha: item.fecha
     };
 
-    const idGrupo = this.reporteForm.get('id_grupo_familiar')?.value;
-    if (idGrupo) params.id_grupo_familiar = idGrupo;
-
-    const idProp = this.reporteForm.get('id_propietario')?.value;
-    if (idProp) params.id_propietario = idProp;
-
-    const idEmisor = this.reporteForm.get('id_emisor')?.value;
-    if (idEmisor) params.id_emisor = idEmisor;
+    if (filterParams.id_grupo_familiar) params.id_grupo_familiar = filterParams.id_grupo_familiar;
+    if (filterParams.id_propietario) params.id_propietario = filterParams.id_propietario;
+    if (filterParams.id_emisor) params.id_emisor = filterParams.id_emisor;
+    if (filterParams.emisores_incluir && filterParams.emisores_incluir.length > 0) {
+      params.emisores_incluir = filterParams.emisores_incluir;
+    }
+    if (filterParams.emisores_excluir && filterParams.emisores_excluir.length > 0) {
+      params.emisores_excluir = filterParams.emisores_excluir;
+    }
 
     this.cargarDetalleBackend(params);
   }

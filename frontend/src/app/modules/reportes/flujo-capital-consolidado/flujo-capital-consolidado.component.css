@@ -266,3 +266,147 @@ tr.fila-totales td {
 .modal-detalle-table tbody tr:hover {
   background-color: #f0f9ff !important;
 }
+
+/* Toggle Incluir / Excluir para filtro multi-emisor */
+.emisor-mode-toggle {
+  display: inline-flex;
+  background-color: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 1px;
+  gap: 2px;
+}
+
+.emisor-mode-toggle .mode-btn {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 4px;
+  cursor: pointer;
+  line-height: 1.3;
+  transition: all 0.15s ease;
+}
+
+.emisor-mode-toggle .mode-btn:hover {
+  color: #1e293b;
+}
+
+.emisor-mode-toggle .mode-btn.active-include {
+  background-color: #15803d;
+  color: #ffffff;
+}
+
+.emisor-mode-toggle .mode-btn.active-exclude {
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+::ng-deep .emisor-ms-exclude.p-multiselect {
+  border-color: #ef4444 !important;
+  background-color: #fef2f2 !important;
+}
+
+.emisor-summary-text {
+  display: inline-block;
+  max-width: 190px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  font-size: 0.875rem;
+}
+
+.emisor-summary-text.text-exclude {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.emisor-summary-text.text-include {
+  color: #15803d;
+  font-weight: 600;
+}
+
+/* Barra compacta de chips activos */
+.emisor-chips-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background-color: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  font-size: 0.8rem;
+}
+
+.emisor-chips-bar.emisor-chips-exclude {
+  background-color: #fef2f2;
+  border-color: #fecaca;
+}
+
+.emisor-chips-bar .chips-label {
+  font-weight: 600;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.emisor-chips-bar .chips-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.emisor-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background-color: #ffffff;
+  color: #166534;
+  border: 1px solid #86efac;
+  border-radius: 999px;
+  padding: 2px 8px 2px 10px;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.emisor-chip.chip-exclude {
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+
+.emisor-chip .chip-remove {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 0.95rem;
+  line-height: 1;
+  padding: 0 2px;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.emisor-chip .chip-remove:hover {
+  opacity: 1;
+}
+
+.btn-limpiar-chips {
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.btn-limpiar-chips:hover {
+  color: #0f172a;
+}
