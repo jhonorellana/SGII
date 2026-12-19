@@ -537,7 +537,7 @@
 
       <ng-template pTemplate="body" let-op>
         <tr>
-          <td class="text-center font-mono text-muted">{{ op.fecha_operacion | date:'yyyy-MM-dd' }}</td>
+          <td class="text-center font-mono text-muted text-nowrap">{{ op.fecha_operacion ? (op.fecha_operacion | slice:0:10) : '-' }}</td>
           <td class="font-medium text-dark">{{ getPersonaNombre(op) }}</td>
           <td>
             <span class="badge" [ngClass]="{

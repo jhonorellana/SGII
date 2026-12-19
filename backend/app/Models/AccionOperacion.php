@@ -36,7 +36,7 @@ class AccionOperacion extends Model
     ];
 
     protected $casts = [
-        'fecha_operacion' => 'date',
+        'fecha_operacion' => 'date:Y-m-d',
         'cantidad' => 'decimal:6',
         'precio_unitario' => 'decimal:6',
         'valor_bruto' => 'decimal:2',
