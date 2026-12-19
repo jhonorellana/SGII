@@ -65,7 +65,15 @@ export class PortafolioListComponent implements OnInit {
   displayDetalleOperacionesDialog = false;
   selectedPosicionRow: AccionPosicion | null = null;
   detalleOperaciones: AccionOperacion[] = [];
+  filteredDetalleOperaciones: AccionOperacion[] = [];
   loadingDetalleOperaciones = false;
+  detalleSociosOptions: Array<{ label: string; value: string }> = [];
+  detalleTiposOptions: Array<{ label: string; value: string }> = [];
+  selectedDetalleSocios: string[] = [];
+  selectedDetalleTipos: string[] = [];
+  detalleTotalCantidad = 0;
+  detalleTotalMonto = 0;
+  @ViewChild('dtDetalle') dtDetalle: Table | undefined;
 
   // Dropdown list options
   socios: any[] = [];
@@ -151,6 +159,13 @@ export class PortafolioListComponent implements OnInit {
     this.displayDetalleOperacionesDialog = true;
     this.loadingDetalleOperaciones = true;
     this.detalleOperaciones = [];
+    this.filteredDetalleOperaciones = [];
+    this.detalleSociosOptions = [];
+    this.detalleTiposOptions = [];
+    this.selectedDetalleSocios = [];
+    this.selectedDetalleTipos = [];
+    this.detalleTotalCantidad = 0;
+    this.detalleTotalMonto = 0;
 
     const filters: any = {};
     if (row.id_instrumento) {
@@ -174,16 +189,83 @@ export class PortafolioListComponent implements OnInit {
         } else {
           this.detalleOperaciones = [];
         }
+        this.buildDetalleFilterOptions();
+        this.applyDetalleFilters();
         this.loadingDetalleOperaciones = false;
         this.cdr.detectChanges();
       },
       error: (err) => {
         console.error('Error al cargar detalle de operaciones:', err);
         this.detalleOperaciones = [];
+        this.filteredDetalleOperaciones = [];
+        this.detalleSociosOptions = [];
+        this.detalleTiposOptions = [];
         this.loadingDetalleOperaciones = false;
         this.cdr.detectChanges();
       }
     });
+  }
+
+  private buildDetalleFilterOptions(): void {
+    const sociosSet = new Set<string>();
+    const tiposSet = new Set<string>();
+
+    this.detalleOperaciones.forEach(op => {
+      const socio = this.getPersonaNombre(op);
+      if (socio && socio !== '-') {
+        sociosSet.add(socio);
+      }
+      const tipo = this.getTipoOperacionNombre(op);
+      if (tipo && tipo !== '-') {
+        tiposSet.add(tipo);
+      }
+    });
+
+    this.detalleSociosOptions = Array.from(sociosSet)
+      .sort((a, b) => a.localeCompare(b))
+      .map(s => ({ label: s, value: s }));
+
+    this.detalleTiposOptions = Array.from(tiposSet)
+      .sort((a, b) => a.localeCompare(b))
+      .map(t => ({ label: t, value: t }));
+  }
+
+  applyDetalleFilters(): void {
+    const socios = this.selectedDetalleSocios || [];
+    const tipos = this.selectedDetalleTipos || [];
+
+    this.filteredDetalleOperaciones = this.detalleOperaciones.filter(op => {
+      if (socios.length > 0 && !socios.includes(this.getPersonaNombre(op))) {
+        return false;
+      }
+      if (tipos.length > 0 && !tipos.includes(this.getTipoOperacionNombre(op))) {
+        return false;
+      }
+      return true;
+    });
+
+    this.detalleTotalCantidad = this.filteredDetalleOperaciones.reduce(
+      (sum, op) => sum + (Number(op.cantidad) || 0),
+      0
+    );
+    this.detalleTotalMonto = this.filteredDetalleOperaciones.reduce(
+      (sum, op) => sum + (Number(op.valor_neto) || (Number(op.cantidad) * Number(op.precio_unitario)) || 0),
+      0
+    );
+
+    if (this.dtDetalle) {
+      this.dtDetalle.first = 0;
+    }
+  }
+
+  clearDetalleFilters(): void {
+    this.selectedDetalleSocios = [];
+    this.selectedDetalleTipos = [];
+    this.applyDetalleFilters();
+  }
+
+  get hasDetalleActiveFilters(): boolean {
+    return (this.selectedDetalleSocios?.length || 0) > 0 || (this.selectedDetalleTipos?.length || 0) > 0;
   }
 
   getPersonaNombre(op: AccionOperacion): string {

@@ -448,13 +448,75 @@
 
   <!-- Tabla de Operaciones relacionadas -->
   <div *ngIf="!loadingDetalleOperaciones">
+    <!-- Barra de filtros del modal (Socio y Tipo de Operación) -->
+    <div *ngIf="detalleOperaciones.length > 0" class="detalle-filters-bar mb-2">
+      <div class="detalle-filter-item">
+        <label class="detalle-filter-label">Socio</label>
+        <p-multiSelect
+          [options]="detalleSociosOptions"
+          [(ngModel)]="selectedDetalleSocios"
+          (onChange)="applyDetalleFilters()"
+          optionLabel="label"
+          optionValue="value"
+          defaultLabel="Todos los socios"
+          selectedItemsLabel="{0} socios"
+          [maxSelectedLabels]="2"
+          [showToggleAll]="true"
+          [showClear]="true"
+          [filter]="detalleSociosOptions.length > 5"
+          appendTo="body"
+          styleClass="p-multiselect-sm w-100">
+        </p-multiSelect>
+      </div>
+
+      <div class="detalle-filter-item">
+        <label class="detalle-filter-label">Tipo de Operación</label>
+        <p-multiSelect
+          [options]="detalleTiposOptions"
+          [(ngModel)]="selectedDetalleTipos"
+          (onChange)="applyDetalleFilters()"
+          optionLabel="label"
+          optionValue="value"
+          defaultLabel="Todos los tipos"
+          selectedItemsLabel="{0} tipos"
+          [maxSelectedLabels]="2"
+          [showToggleAll]="true"
+          [showClear]="true"
+          [filter]="false"
+          appendTo="body"
+          styleClass="p-multiselect-sm w-100">
+        </p-multiSelect>
+      </div>
+
+      <div class="detalle-filter-summary ms-auto">
+        <div class="summary-chip">
+          <span class="chip-lbl">Cantidad:</span>
+          <strong class="font-mono text-dark">{{ formatNumber(detalleTotalCantidad, 2) }}</strong>
+        </div>
+        <div class="summary-chip">
+          <span class="chip-lbl">Monto Neto:</span>
+          <strong class="font-mono text-success">{{ formatCurrency(detalleTotalMonto) }}</strong>
+        </div>
+        <button
+          *ngIf="hasDetalleActiveFilters"
+          type="button"
+          class="btn btn-outline-secondary btn-sm py-1 px-2"
+          style="font-size: 0.75rem;"
+          (click)="clearDetalleFilters()"
+          title="Limpiar filtros del detalle">
+          <i class="pi pi-filter-slash me-1"></i>Limpiar
+        </button>
+      </div>
+    </div>
+
     <p-table
-      [value]="detalleOperaciones"
+      #dtDetalle
+      [value]="filteredDetalleOperaciones"
       [paginator]="true"
-      [rows]="5"
+      [rows]="10"
       [rowsPerPageOptions]="[5, 10, 20, 50, 100]"
       [paginatorDropdownAppendTo]="'body'"
-      showCurrentPageReport="true"
+      [showCurrentPageReport]="true"
       currentPageReportTemplate="Mostrando {first} a {last} de {totalRecords} registros"
       paginatorTemplate="FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink RowsPerPageDropdown CurrentPageReport"
       responsiveLayout="scroll"
@@ -481,7 +543,7 @@
             <span class="badge" [ngClass]="{
               'bg-success': getTipoOperacionNombre(op).toUpperCase().includes('COMPRA'),
               'bg-danger': getTipoOperacionNombre(op).toUpperCase().includes('VENTA'),
-              'bg-info': getTipoOperacionNombre(op).toUpperCase().includes('DIVIDENDO'),
+              'badge-dividendo': getTipoOperacionNombre(op).toUpperCase().includes('DIVIDENDO'),
               'bg-secondary': !getTipoOperacionNombre(op).toUpperCase().includes('COMPRA') && !getTipoOperacionNombre(op).toUpperCase().includes('VENTA') && !getTipoOperacionNombre(op).toUpperCase().includes('DIVIDENDO')
             }">
               {{ getTipoOperacionNombre(op) }}
@@ -499,7 +561,9 @@
         <tr>
           <td colspan="8" class="text-center p-4 text-muted">
             <i class="pi pi-info-circle fs-3 d-block mb-2"></i>
-            No se encontraron registros de operaciones directas para este emisor y socio.
+            {{ hasDetalleActiveFilters
+              ? 'No existen operaciones que coincidan con los filtros seleccionados.'
+              : 'No se encontraron registros de operaciones directas para este emisor y socio.' }}
           </td>
         </tr>
       </ng-template>
