@@ -74,7 +74,10 @@
     <div class="stat-card nominal">
       <div class="stat-icon bg-blue-light text-blue">💼</div>
       <div class="stat-info">
-        <span class="stat-label">Capital Invertido (Costo)</span>
+        <span class="stat-label">
+          Capital Invertido (Costo)
+          <span *ngIf="modoCalculo === 'solo_cv'" class="kpi-mode-tag">Solo C/V</span>
+        </span>
         <span class="stat-value font-bold">{{ formatCurrency(totalInvertido) }}</span>
       </div>
     </div>
@@ -82,7 +85,10 @@
     <div class="stat-card">
       <div class="stat-icon bg-green-light text-green">💵</div>
       <div class="stat-info">
-        <span class="stat-label">Valor de Mercado Actual</span>
+        <span class="stat-label">
+          Valor de Mercado Actual
+          <span *ngIf="modoCalculo === 'solo_cv'" class="kpi-mode-tag">Solo C/V</span>
+        </span>
         <span class="stat-value font-bold">{{ formatCurrency(totalValorMercado) }}</span>
       </div>
     </div>
@@ -92,7 +98,10 @@
         {{ utilidadNoRealizada >= 0 ? '📈' : '📉' }}
       </div>
       <div class="stat-info">
-        <span class="stat-label">Plusvalía / Minusvalía Latente</span>
+        <span class="stat-label">
+          Plusvalía / Minusvalía Latente
+          <span *ngIf="modoCalculo === 'solo_cv'" class="kpi-mode-tag">Solo C/V</span>
+        </span>
         <div class="d-flex align-items-baseline gap-2">
           <span class="stat-value font-bold">{{ formatCurrency(utilidadNoRealizada) }}</span>
           <span class="badge" [ngClass]="utilidadNoRealizada >= 0 ? 'bg-emerald' : 'bg-red'">
@@ -116,8 +125,8 @@
     <!-- Pestaña 1: Tabla de Portafolio -->
     <p-tabPanel header="Portafolio de Acciones" leftIcon="pi pi-list">
       <div class="table-card">
-        <!-- Buscador Global y Acciones -->
-        <div class="table-toolbar d-flex justify-content-between align-items-center mb-3">
+        <!-- Buscador Global, Selector de Modo de Cálculo y Acciones -->
+        <div class="table-toolbar d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
           <div class="p-input-icon-left search-box">
             <i class="pi pi-search"></i>
             <input 
@@ -127,6 +136,34 @@
               (input)="onSearchInput($event)" 
               placeholder="Buscar socio, acción o emisor..." 
               class="p-inputtext-sm w-100" />
+          </div>
+
+          <!-- Selector segmentado de 3 modos de precio ponderado -->
+          <div class="modo-calculo-selector" role="group" aria-label="Modo de cálculo del precio promedio ponderado">
+            <button
+              type="button"
+              class="modo-btn"
+              [class.active]="modoCalculo === 'completo'"
+              (click)="setModoCalculo('completo')">
+              <i class="pi pi-briefcase"></i>
+              <span>Portafolio Completo</span>
+            </button>
+            <button
+              type="button"
+              class="modo-btn"
+              [class.active]="modoCalculo === 'solo_cv'"
+              (click)="setModoCalculo('solo_cv')">
+              <i class="pi pi-sync"></i>
+              <span>Solo Compras y Ventas</span>
+            </button>
+            <button
+              type="button"
+              class="modo-btn"
+              [class.active-ref]="modoCalculo === 'ref_cv'"
+              (click)="setModoCalculo('ref_cv')">
+              <i class="pi pi-tag"></i>
+              <span>Precio Ref. C/V</span>
+            </button>
           </div>
 
           <div class="export-buttons d-flex gap-2">
@@ -150,6 +187,38 @@
               pTooltip="Exportar a PDF" 
               tooltipPosition="top">
             </button>
+          </div>
+        </div>
+
+        <!-- Nota explicativa dinámica de la vista actual -->
+        <div class="modo-nota-banner mb-3"
+             [ngClass]="{
+               'nota-completo': modoCalculo === 'completo',
+               'nota-solo-cv': modoCalculo === 'solo_cv',
+               'nota-ref-cv': modoCalculo === 'ref_cv'
+             }">
+          <i class="pi modo-nota-icon"
+             [ngClass]="{
+               'pi-check-circle': modoCalculo === 'completo',
+               'pi-sync': modoCalculo === 'solo_cv',
+               'pi-exclamation-circle': modoCalculo === 'ref_cv'
+             }"></i>
+          <div class="modo-nota-text">
+            <ng-container *ngIf="modoCalculo === 'completo'">
+              <strong>Vista Portafolio Completo:</strong> incluye Compras, Suscripciones, Dividendos en Acciones (a costo $0) y Ventas. La columna <strong>Compra prom.</strong> refleja tu costo real total por acción poseída.
+            </ng-container>
+            <ng-container *ngIf="modoCalculo === 'solo_cv'">
+              <strong>Vista Solo Compras y Ventas:</strong> excluye Dividendos en Acciones y Suscripciones. Tanto las acciones, <strong>Compra prom.</strong>, el capital invertido como la plusvalía muestran únicamente el resultado puro de tus compras y ventas en bolsa.
+              <span *ngIf="emisoresOmitidosCv.length > 0" class="nota-omitidos">
+                <i class="pi pi-info-circle me-1"></i>Omitida(s) por saldo C/V en cero (acciones remanentes provienen de dividendos/suscripciones):
+                <span *ngFor="let om of emisoresOmitidosCv; let last = last">
+                  <strong>{{ om.nombre }}</strong> ({{ formatNumber(om.cantidad, 0) }} acc.){{ last ? '.' : ', ' }}
+                </span>
+              </span>
+            </ng-container>
+            <ng-container *ngIf="modoCalculo === 'ref_cv'">
+              <strong>Vista Precio Referencial (Compras y Ventas):</strong> conserva todas tus acciones reales, capital invertido y valor actual del portafolio completo, pero muestra en <strong>Compra prom.</strong> el promedio ponderado calculado únicamente con Compras y Ventas (excluyendo dividendos y suscripciones). <em>Por esta razón, Acciones × Compra prom. puede diferir de Invertido.</em>
+            </ng-container>
           </div>
         </div>
 
@@ -207,8 +276,14 @@
                 </span>
 
                 <!-- Costo Promedio Unitario -->
-                <span *ngIf="col.field === 'costo_promedio_unitario'" class="text-muted">
-                  {{ formatCurrency(row.costo_promedio_unitario) }}
+                <span *ngIf="col.field === 'costo_promedio_unitario'"
+                      [ngClass]="modoCalculo !== 'completo' ? 'fw-semibold text-dark' : 'text-muted'">
+                  <ng-container *ngIf="row.costo_promedio_unitario !== null && row.costo_promedio_unitario !== undefined; else sinPromedioCv">
+                    {{ formatCurrency(row.costo_promedio_unitario) }}
+                  </ng-container>
+                  <ng-template #sinPromedioCv>
+                    <span class="text-muted" pTooltip="Sin saldo remanente de Compras/Ventas (las acciones actuales provienen de dividendos o suscripciones)" tooltipPosition="top">—</span>
+                  </ng-template>
                 </span>
 
                 <!-- Capital Invertido -->
@@ -271,7 +346,14 @@
               <td class="text-start font-bold">TOTALES</td>
               <td></td>
               <td class="text-end font-bold text-dark">{{ formatNumber(tableTotalAcciones, 2) }}</td>
-              <td class="text-end font-bold text-muted">{{ formatCurrency(tableTotalCostoPromedio) }}</td>
+              <td class="text-end font-bold text-muted">
+                <ng-container *ngIf="tableTotalCostoPromedio !== null; else totalSinPromedioRef">
+                  {{ formatCurrency(tableTotalCostoPromedio) }}
+                </ng-container>
+                <ng-template #totalSinPromedioRef>
+                  <span pTooltip="No aplica promedio global en vista referencial" tooltipPosition="top">—</span>
+                </ng-template>
+              </td>
               <td></td>
               <td></td>
               <td></td>
@@ -424,7 +506,14 @@
         {{ selectedPosicionRow.persona }}
       </span>
     </div>
-    <div class="d-flex gap-4 text-end">
+    <div class="d-flex flex-wrap gap-4 text-end align-items-start">
+      <div>
+        <small class="text-muted d-block">Precio Mercado</small>
+        <strong class="text-dark">{{ formatCurrency(selectedPosicionRow.precio_ultimo) }}</strong>
+        <small *ngIf="selectedPosicionRow.fecha_ultimo_precio" class="text-muted d-block" style="font-size: 0.7rem;">
+          {{ selectedPosicionRow.fecha_ultimo_precio | slice:0:10 }}
+        </small>
+      </div>
       <div>
         <small class="text-muted d-block">Acciones Poseídas</small>
         <strong class="text-dark">{{ formatNumber(selectedPosicionRow.cantidad_actual, 2) }}</strong>

@@ -72,10 +72,16 @@ class AccionPosicionController extends Controller
             
             $cpu = 0.0;
             $capitalInvertido = 0.0;
-            
+            $cantidadCv = 0.0;
+            $cpuCv = 0.0;
+            $capitalInvertidoCv = 0.0;
+
             if (isset($costos[$key])) {
                 $cpu = (float)$costos[$key]['costo_promedio_unitario'];
                 $capitalInvertido = (float)$costos[$key]['costo_total_acumulado'];
+                $cantidadCv = (float)$costos[$key]['cantidad_cv'];
+                $cpuCv = (float)$costos[$key]['costo_promedio_cv'];
+                $capitalInvertidoCv = round((float)$costos[$key]['costo_total_cv'], 2);
             }
             
             $valorMercado = (float)$pos->valor_mercado;
@@ -85,6 +91,9 @@ class AccionPosicionController extends Controller
             $pos->costo_promedio_unitario = $cpu;
             $pos->capital_invertido = $capitalInvertido;
             $pos->utilidad_perdida_no_realizada = $utilidadPerdidaNoRealizada;
+            $pos->cantidad_cv = $cantidadCv;
+            $pos->costo_promedio_cv = $cpuCv;
+            $pos->capital_invertido_cv = $capitalInvertidoCv;
 
             // Buscar coincidencia en shares_lastdate (Tabla map_emisor_legacy -> respaldo inteligente)
             $v = $this->findBestMatch($pos->instrumento, $pos->emisor_nombre, $pos->id_emisor, $emisorMap, $lastDates);
@@ -137,6 +146,12 @@ class AccionPosicionController extends Controller
                 $pos->tendencia_diaria = 'IGUAL';
             }
 
+            // Calcular valor de mercado y plusvalía para la vista Solo Compras y Ventas con el precio_ultimo definitivo
+            $precioFinal = (float)($pos->precio_ultimo ?? 0);
+            $valorMercadoCv = round($cantidadCv * $precioFinal, 2);
+            $pos->valor_mercado_cv = $valorMercadoCv;
+            $pos->utilidad_perdida_cv = round($valorMercadoCv - $capitalInvertidoCv, 2);
+
             return $pos;
         });
 
@@ -169,16 +184,29 @@ class AccionPosicionController extends Controller
 
         $cpu = 0.0;
         $capitalInvertido = 0.0;
+        $cantidadCv = 0.0;
+        $cpuCv = 0.0;
+        $capitalInvertidoCv = 0.0;
         if (isset($costos[$key])) {
             $cpu = (float)$costos[$key]['costo_promedio_unitario'];
             $capitalInvertido = (float)$costos[$key]['costo_total_acumulado'];
+            $cantidadCv = (float)$costos[$key]['cantidad_cv'];
+            $cpuCv = (float)$costos[$key]['costo_promedio_cv'];
+            $capitalInvertidoCv = round((float)$costos[$key]['costo_total_cv'], 2);
         }
 
         if ($posicion) {
             $valorMercado = (float)$posicion->valor_mercado;
+            $precioUlt = (float)($posicion->precio_ultimo ?? 0);
+            $valorMercadoCv = round($cantidadCv * $precioUlt, 2);
             $posicion->costo_promedio_unitario = $cpu;
             $posicion->capital_invertido = $capitalInvertido;
             $posicion->utilidad_perdida_no_realizada = $valorMercado - $capitalInvertido;
+            $posicion->cantidad_cv = $cantidadCv;
+            $posicion->costo_promedio_cv = $cpuCv;
+            $posicion->capital_invertido_cv = $capitalInvertidoCv;
+            $posicion->valor_mercado_cv = $valorMercadoCv;
+            $posicion->utilidad_perdida_cv = round($valorMercadoCv - $capitalInvertidoCv, 2);
         } else {
             $posicion = [
                 'id_persona' => (int)$request->id_persona,
@@ -188,7 +216,12 @@ class AccionPosicionController extends Controller
                 'valor_mercado' => 0.00,
                 'costo_promedio_unitario' => $cpu,
                 'capital_invertido' => $capitalInvertido,
-                'utilidad_perdida_no_realizada' => 0.00
+                'utilidad_perdida_no_realizada' => 0.00,
+                'cantidad_cv' => $cantidadCv,
+                'costo_promedio_cv' => $cpuCv,
+                'capital_invertido_cv' => $capitalInvertidoCv,
+                'valor_mercado_cv' => 0.00,
+                'utilidad_perdida_cv' => 0.00
             ];
         }
 
@@ -229,7 +262,11 @@ class AccionPosicionController extends Controller
                 $costos[$key] = [
                     'cantidad_acumulada' => 0.0,
                     'costo_total_acumulado' => 0.0,
-                    'costo_promedio_unitario' => 0.0
+                    'costo_promedio_unitario' => 0.0,
+                    // Flujo paralelo: únicamente Compras (204) y Ventas (205)
+                    'cantidad_cv' => 0.0,
+                    'costo_total_cv' => 0.0,
+                    'costo_promedio_cv' => 0.0
                 ];
             }
 
@@ -237,6 +274,7 @@ class AccionPosicionController extends Controller
             $cant = (float)$op->cantidad;
             $neto = (float)$op->valor_neto;
 
+            // --- Flujo 1: Portafolio Completo (incluye Compras, Suscripciones, Dividendos en Acciones, Ajustes, Splits y Ventas) ---
             // Compra (204) o Suscripción de acciones (232): aumenta cantidad y suma capital desembolsado real
             if ($tipoOp === 204 || $tipoOp === 232) {
                 $costos[$key]['cantidad_acumulada'] += $cant;
@@ -258,12 +296,33 @@ class AccionPosicionController extends Controller
                 $costos[$key]['cantidad_acumulada'] -= $cant;
                 $costos[$key]['costo_total_acumulado'] -= ($cant * $cpu);
 
-                if ($costos[$key]['cantidad_acumulada'] <= 0) {
+                if ($costos[$key]['cantidad_acumulada'] <= 0.000001) {
                     $costos[$key]['cantidad_acumulada'] = 0.0;
                     $costos[$key]['costo_total_acumulado'] = 0.0;
                     $costos[$key]['costo_promedio_unitario'] = 0.0;
                 } else {
                     $costos[$key]['costo_promedio_unitario'] = $cpu;
+                }
+            }
+
+            // --- Flujo 2: Solo Compras (204) y Ventas (205) — excluye Dividendos en Acciones y Suscripciones ---
+            if ($tipoOp === 204) {
+                $costos[$key]['cantidad_cv'] += $cant;
+                $costos[$key]['costo_total_cv'] += $neto;
+                if ($costos[$key]['cantidad_cv'] > 0) {
+                    $costos[$key]['costo_promedio_cv'] = $costos[$key]['costo_total_cv'] / $costos[$key]['cantidad_cv'];
+                }
+            } elseif ($tipoOp === 205) {
+                $cpuCv = $costos[$key]['costo_promedio_cv'];
+                $costos[$key]['cantidad_cv'] -= $cant;
+                $costos[$key]['costo_total_cv'] -= ($cant * $cpuCv);
+
+                if ($costos[$key]['cantidad_cv'] <= 0.000001) {
+                    $costos[$key]['cantidad_cv'] = 0.0;
+                    $costos[$key]['costo_total_cv'] = 0.0;
+                    $costos[$key]['costo_promedio_cv'] = 0.0;
+                } else {
+                    $costos[$key]['costo_promedio_cv'] = $cpuCv;
                 }
             }
         }

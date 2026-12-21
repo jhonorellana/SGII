@@ -59,6 +59,8 @@ export class PortafolioListComponent implements OnInit {
   filteredPosiciones: AccionPosicion[] = [];
   displayPosiciones: AccionPosicion[] = [];
   modoConsolidado = false;
+  modoCalculo: 'completo' | 'solo_cv' | 'ref_cv' = 'completo';
+  emisoresOmitidosCv: Array<{ nombre: string; cantidad: number }> = [];
   dividendos: AccionDividendo[] = [];
 
   // Modal detalle operaciones
@@ -190,6 +192,15 @@ export class PortafolioListComponent implements OnInit {
           this.detalleOperaciones = [];
         }
         this.buildDetalleFilterOptions();
+        // Si la vista activa es "Solo Compras y Ventas", pre-filtrar el modal a Compras y Ventas
+        if (this.modoCalculo === 'solo_cv') {
+          this.selectedDetalleTipos = this.detalleTiposOptions
+            .map(opt => opt.value)
+            .filter(v => {
+              const up = v.toUpperCase();
+              return up.includes('COMPRA') || up.includes('VENTA');
+            });
+        }
         this.applyDetalleFilters();
         this.loadingDetalleOperaciones = false;
         this.cdr.detectChanges();
@@ -326,6 +337,7 @@ export class PortafolioListComponent implements OnInit {
     const savedSocio = localStorage.getItem('portafolio_selected_socio');
     const savedInstrumento = localStorage.getItem('portafolio_selected_instrumento');
     const savedConsolidado = localStorage.getItem('portafolio_modo_consolidado');
+    const savedModoCalculo = localStorage.getItem('portafolio_modo_calculo');
     const savedSortField = localStorage.getItem('portafolio_sort_field');
     const savedSortOrder = localStorage.getItem('portafolio_sort_order');
     const savedSearchQuery = localStorage.getItem('portafolio_search_query');
@@ -333,6 +345,9 @@ export class PortafolioListComponent implements OnInit {
     this.selectedSocios = this.parseSavedArrayFilter(savedSocio);
     this.selectedInstrumentos = this.parseSavedArrayFilter(savedInstrumento);
     this.modoConsolidado = savedConsolidado === 'true';
+    if (savedModoCalculo === 'completo' || savedModoCalculo === 'solo_cv' || savedModoCalculo === 'ref_cv') {
+      this.modoCalculo = savedModoCalculo;
+    }
     this.sortField = savedSortField || 'capital_invertido';
     this.sortOrder = savedSortOrder ? Number(savedSortOrder) : -1;
     this.globalSearchQuery = savedSearchQuery || '';
@@ -490,10 +505,30 @@ export class PortafolioListComponent implements OnInit {
     this.calculateMetricsAndCharts();
   }
 
+  setModoCalculo(modo: 'completo' | 'solo_cv' | 'ref_cv'): void {
+    if (this.modoCalculo === modo) return;
+    this.modoCalculo = modo;
+    localStorage.setItem('portafolio_modo_calculo', modo);
+    this.updateDisplayPosiciones();
+    this.calculateMetricsAndCharts();
+    if (this.globalSearchQuery && this.dt) {
+      setTimeout(() => this.dt?.filterGlobal(this.globalSearchQuery, 'contains'), 0);
+    }
+  }
+
+  getModoCalculoLabel(): string {
+    switch (this.modoCalculo) {
+      case 'solo_cv': return 'Solo Compras y Ventas';
+      case 'ref_cv': return 'Precio Ref. Compras y Ventas';
+      default: return 'Portafolio Completo';
+    }
+  }
+
   clearFilters(): void {
     this.selectedSocios = [];
     this.selectedInstrumentos = [];
     this.modoConsolidado = false;
+    this.modoCalculo = 'completo';
     this.globalSearchQuery = '';
     this.sortField = 'capital_invertido';
     this.sortOrder = -1;
@@ -501,6 +536,7 @@ export class PortafolioListComponent implements OnInit {
     localStorage.removeItem('portafolio_selected_socio');
     localStorage.removeItem('portafolio_selected_instrumento');
     localStorage.removeItem('portafolio_modo_consolidado');
+    localStorage.removeItem('portafolio_modo_calculo');
     localStorage.removeItem('portafolio_sort_field');
     localStorage.removeItem('portafolio_sort_order');
     localStorage.removeItem('portafolio_search_query');
@@ -513,12 +549,66 @@ export class PortafolioListComponent implements OnInit {
     this.calculateMetricsAndCharts();
   }
 
-  updateDisplayPosiciones(): void {
-    if (this.modoConsolidado) {
-      this.displayPosiciones = this.consolidarPosiciones(this.filteredPosiciones);
-    } else {
-      this.displayPosiciones = [...this.filteredPosiciones];
+  private proyectarSegunModo(list: AccionPosicion[], registrarOmitidos = false): AccionPosicion[] {
+    if (registrarOmitidos) {
+      this.emisoresOmitidosCv = [];
     }
+
+    if (this.modoCalculo === 'completo') {
+      return list.map(p => ({ ...p }));
+    }
+
+    if (this.modoCalculo === 'solo_cv') {
+      const resultado: AccionPosicion[] = [];
+      for (const p of list) {
+        const cantCv = Number(p.cantidad_cv ?? 0);
+        if (cantCv <= 0.000001) {
+          if (registrarOmitidos) {
+            this.emisoresOmitidosCv.push({
+              nombre: this.modoConsolidado
+                ? (p.instrumento || '-')
+                : `${p.instrumento || '-'} (${(p.persona || '').trim()})`,
+              cantidad: Number(p.cantidad_actual || 0)
+            });
+          }
+          continue;
+        }
+        const capCv = Number(p.capital_invertido_cv ?? 0);
+        const cpuCv = Number(p.costo_promedio_cv ?? (cantCv > 0 ? capCv / cantCv : 0));
+        const valCv = Number(p.valor_mercado_cv ?? (cantCv * Number(p.precio_ultimo || 0)));
+        const utilCv = valCv - capCv;
+
+        resultado.push({
+          ...p,
+          cantidad_actual: cantCv,
+          costo_promedio_unitario: cpuCv,
+          capital_invertido: capCv,
+          valor_mercado: valCv,
+          utilidad_perdida_no_realizada: utilCv
+        });
+      }
+      return resultado;
+    }
+
+    // modoCalculo === 'ref_cv': mantiene acciones/montos completos y sustituye solo Compra prom.
+    return list.map(p => {
+      const cantCv = Number(p.cantidad_cv ?? 0);
+      const capCv = Number(p.capital_invertido_cv ?? 0);
+      const cpuRef = cantCv > 0.000001
+        ? Number(p.costo_promedio_cv ?? (capCv / cantCv))
+        : null;
+      return {
+        ...p,
+        costo_promedio_unitario: cpuRef
+      };
+    });
+  }
+
+  updateDisplayPosiciones(): void {
+    const baseList = this.modoConsolidado
+      ? this.consolidarPosiciones(this.filteredPosiciones)
+      : [...this.filteredPosiciones];
+    this.displayPosiciones = this.proyectarSegunModo(baseList, true);
   }
 
   consolidarPosiciones(list: AccionPosicion[]): AccionPosicion[] {
@@ -535,11 +625,17 @@ export class PortafolioListComponent implements OnInit {
     const resultado: AccionPosicion[] = [];
 
     mapa.forEach((items, idInst) => {
-      const cantTotal = items.reduce((sum, p) => sum + (p.cantidad_actual || 0), 0);
-      const capInvertidoTotal = items.reduce((sum, p) => sum + (p.capital_invertido || 0), 0);
-      const valorMercadoTotal = items.reduce((sum, p) => sum + (p.valor_mercado || 0), 0);
+      const cantTotal = items.reduce((sum, p) => sum + (Number(p.cantidad_actual) || 0), 0);
+      const capInvertidoTotal = items.reduce((sum, p) => sum + (Number(p.capital_invertido) || 0), 0);
+      const valorMercadoTotal = items.reduce((sum, p) => sum + (Number(p.valor_mercado) || 0), 0);
       const costoPromUnitario = cantTotal > 0 ? capInvertidoTotal / cantTotal : 0;
       const utilidadPerdida = valorMercadoTotal - capInvertidoTotal;
+
+      const cantCvTotal = items.reduce((sum, p) => sum + (Number(p.cantidad_cv) || 0), 0);
+      const capCvTotal = items.reduce((sum, p) => sum + (Number(p.capital_invertido_cv) || 0), 0);
+      const valCvTotal = items.reduce((sum, p) => sum + (Number(p.valor_mercado_cv) || 0), 0);
+      const cpuCvTotal = cantCvTotal > 0 ? capCvTotal / cantCvTotal : 0;
+      const utilCvTotal = valCvTotal - capCvTotal;
 
       resultado.push({
         id_instrumento: idInst,
@@ -550,6 +646,11 @@ export class PortafolioListComponent implements OnInit {
         cantidad_actual: cantTotal,
         costo_promedio_unitario: costoPromUnitario,
         capital_invertido: capInvertidoTotal,
+        cantidad_cv: cantCvTotal,
+        costo_promedio_cv: cpuCvTotal,
+        capital_invertido_cv: capCvTotal,
+        valor_mercado_cv: valCvTotal,
+        utilidad_perdida_cv: utilCvTotal,
         precio_ultimo: items[0].precio_ultimo,
         precio_anterior: items[0].precio_anterior,
         fecha_anterior: items[0].fecha_anterior,
@@ -566,12 +667,13 @@ export class PortafolioListComponent implements OnInit {
   }
 
   calculateMetricsAndCharts(): void {
+    const baseParaKpis = this.proyectarSegunModo(this.filteredPosiciones, false);
     let sumInvertido = 0;
     let sumValorMercado = 0;
     
-    this.filteredPosiciones.forEach(pos => {
-      sumInvertido += pos.capital_invertido || 0;
-      sumValorMercado += pos.valor_mercado || 0;
+    baseParaKpis.forEach(pos => {
+      sumInvertido += Number(pos.capital_invertido) || 0;
+      sumValorMercado += Number(pos.valor_mercado) || 0;
     });
 
     this.totalInvertido = sumInvertido;
@@ -917,7 +1019,10 @@ export class PortafolioListComponent implements OnInit {
     return cap > 0 ? (this.tableTotalDiferencia / cap) * 100 : 0;
   }
 
-  get tableTotalCostoPromedio(): number {
+  get tableTotalCostoPromedio(): number | null {
+    if (this.modoCalculo === 'ref_cv') {
+      return null;
+    }
     const totalAcc = this.tableTotalAcciones;
     return totalAcc > 0 ? this.tableTotalCapitalInvertido / totalAcc : 0;
   }
@@ -942,11 +1047,12 @@ export class PortafolioListComponent implements OnInit {
 
   exportToExcel(): void {
     const dataToExport = this.dt?.filteredValue || this.displayPosiciones;
+    const modoSuffix = this.modoCalculo === 'completo' ? '' : `_${this.modoCalculo}`;
     const exportData = dataToExport.map(pos => ({
       Socio: pos.persona || '-',
       Acción: pos.instrumento || '-',
       'Cantidad': pos.cantidad_actual || 0,
-      'Costo Promedio': pos.costo_promedio_unitario || 0,
+      'Costo Promedio': pos.costo_promedio_unitario === null || pos.costo_promedio_unitario === undefined ? '-' : pos.costo_promedio_unitario,
       'Capital Invertido': pos.capital_invertido || 0,
       'Último Precio': pos.precio_ultimo || 0,
       'Precio Anterior': pos.precio_anterior || 0,
@@ -963,17 +1069,18 @@ export class PortafolioListComponent implements OnInit {
 
     const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' });
     const blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    const fileName = `portafolio_renta_variable_${new Date().toISOString().split('T')[0]}.xlsx`;
+    const fileName = `portafolio_renta_variable${modoSuffix}_${new Date().toISOString().split('T')[0]}.xlsx`;
 
     saveAs(blob, fileName);
   }
 
   exportToPDF(): void {
     const dataToExport = this.dt?.filteredValue || this.displayPosiciones;
+    const modoSuffix = this.modoCalculo === 'completo' ? '' : `_${this.modoCalculo}`;
     const doc = new jsPDF('landscape');
 
     doc.setFontSize(18);
-    doc.text('Portafolio Consolidado - Renta Variable (Acciones)', 14, 22);
+    doc.text(`Portafolio de Renta Variable — ${this.getModoCalculoLabel()}`, 14, 22);
     doc.setFontSize(11);
     doc.text(`Fecha de Reporte: ${new Date().toLocaleDateString()}`, 14, 30);
 
@@ -981,7 +1088,7 @@ export class PortafolioListComponent implements OnInit {
       pos.persona || '-',
       pos.instrumento || '-',
       this.formatNumber(pos.cantidad_actual, 2),
-      this.formatCurrency(pos.costo_promedio_unitario),
+      pos.costo_promedio_unitario === null || pos.costo_promedio_unitario === undefined ? '—' : this.formatCurrency(pos.costo_promedio_unitario),
       this.formatCurrency(pos.precio_ultimo),
       this.formatCurrency(pos.precio_anterior),
       `${pos.cambio_diario ? (pos.cambio_diario > 0 ? '+' : '') + this.formatCurrency(pos.cambio_diario) : '$0.00'} (${this.formatNumber(pos.variacion_diaria_pct, 2)}%)`,
@@ -996,9 +1103,9 @@ export class PortafolioListComponent implements OnInit {
       body: tableData,
       startY: 35,
       styles: { fontSize: 8 },
-      headStyles: { fillColor: [40, 167, 69] } // Color verde característico para Portafolios
+      headStyles: { fillColor: [21, 128, 61] }
     });
 
-    doc.save(`portafolio_renta_variable_${new Date().toISOString().split('T')[0]}.pdf`);
+    doc.save(`portafolio_renta_variable${modoSuffix}_${new Date().toISOString().split('T')[0]}.pdf`);
   }
 }

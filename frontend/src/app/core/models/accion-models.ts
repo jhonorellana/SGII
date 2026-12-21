@@ -77,9 +77,14 @@ export interface AccionPosicion {
   precio_ultimo?: number;
   fecha_ultimo_precio?: string;
   valor_mercado?: number;
-  costo_promedio_unitario?: number;
+  costo_promedio_unitario?: number | null;
   capital_invertido?: number;
   utilidad_perdida_no_realizada?: number;
+  cantidad_cv?: number;
+  costo_promedio_cv?: number;
+  capital_invertido_cv?: number;
+  valor_mercado_cv?: number;
+  utilidad_perdida_cv?: number;
   precio_anterior?: number;
   fecha_anterior?: string;
   cambio_diario?: number;
