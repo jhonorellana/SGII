@@ -440,6 +440,14 @@
                     <i class="bi" [ngClass]="m.result.success ? 'bi-check2' : 'bi-exclamation-triangle-fill me-1'"></i>
                     {{ m.result.message }}
                   </div>
+                  <!-- Emisores nuevos auto-registrados -->
+                  <div *ngIf="m.result.emisores_nuevos?.length > 0" class="mt-1 p-2 rounded extra-small border" style="background-color: #f0fdf4; border-color: #bbf7d0 !important; color: #14532d;">
+                    <i class="bi bi-building-add me-1"></i>
+                    <strong>Emisores nuevos auto-registrados ({{ m.result.emisores_nuevos.length }}):</strong>
+                    <span *ngFor="let em of m.result.emisores_nuevos; let last = last">
+                      {{ em.nombre }} <code>(ID {{ em.dic_id }})</code><span *ngIf="!last">, </span>
+                    </span>
+                  </div>
                   <!-- Diagnóstico Técnico del Error -->
                   <div *ngIf="m.result.error || m.result.detalles?.error" class="mt-1 p-2 bg-dark text-warning rounded font-monospace extra-small border border-danger">
                     <i class="bi bi-bug-fill text-danger me-1"></i><strong class="text-danger">Detalle del Error Backend:</strong> {{ m.result.error || m.result.detalles?.error }}

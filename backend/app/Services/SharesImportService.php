@@ -10,10 +10,14 @@ use Illuminate\Support\Facades\Process;
 class SharesImportService
 {
     protected BvqDownloaderService $downloaderService;
+    protected IssuerAutoSyncService $issuerAutoSyncService;
 
-    public function __construct(BvqDownloaderService $downloaderService)
-    {
+    public function __construct(
+        BvqDownloaderService $downloaderService,
+        IssuerAutoSyncService $issuerAutoSyncService
+    ) {
         $this->downloaderService = $downloaderService;
+        $this->issuerAutoSyncService = $issuerAutoSyncService;
     }
 
     /**
@@ -76,17 +80,32 @@ class SharesImportService
                 $jsonResult = $this->fallbackImportProcess($excelFilePath, $aaaa);
             }
 
+            // Detectar y auto-registrar emisores nuevos (dictionary, shares, catalogo_valor, emisor, map_emisor_legacy, rv_emisor_clases)
+            $syncResult = $this->issuerAutoSyncService->syncAll();
+
             // Refrescar cierres diarios en shares_lastdate
             $this->rebuildSharesLastdate();
 
             $executionTime = round(microtime(true) - $startTime, 2);
 
+            $baseMessage = $jsonResult['message'] ?? 'Proceso de importación completado exitosamente.';
+            $nuevosEmisores = $syncResult['nuevos_dictionary'] ?? [];
+            if (!empty($nuevosEmisores)) {
+                $nombres = array_map(
+                    fn ($e) => "{$e['nombre']} (ID {$e['dic_id']})",
+                    $nuevosEmisores
+                );
+                $baseMessage .= ' | Emisores nuevos auto-registrados (' . count($nuevosEmisores) . '): ' . implode(', ', $nombres) . '.';
+            }
+
             return [
                 'success' => true,
-                'message' => $jsonResult['message'] ?? 'Proceso de importación completado exitosamente.',
+                'message' => $baseMessage,
                 'imported_count' => $jsonResult['imported_count'] ?? 0,
                 'last_date_in_db' => $this->getLastDateInShares(),
                 'tiempo_ejecucion_segundos' => $executionTime,
+                'emisores_nuevos' => $nuevosEmisores,
+                'sync_emisores' => $syncResult,
                 'detalles' => $jsonResult
             ];
         } catch (\Exception $e) {
@@ -210,10 +229,12 @@ def run_import(excel_file_path, aaaa):
         cursor.execute(sql_insert)
         imported_count = cursor.rowcount
 
-        # 5. Homologar SHA_ISSUER_ID con la tabla dictionary
+        # 5. Homologar SHA_ISSUER_ID con la tabla dictionary (normalizando espacios y mayúsculas)
         sql_update_dict = """
             UPDATE shares A 
-            JOIN dictionary D ON A.SHA_ISSUER = D.DIC_VALUE 
+            JOIN dictionary D 
+              ON UPPER(TRIM(A.SHA_ISSUER)) = UPPER(TRIM(D.DIC_VALUE))
+             AND D.REF_ID = 3
             SET A.SHA_ISSUER_ID = D.DIC_ID
             WHERE A.SHA_ISSUER_ID = '1' OR A.SHA_ISSUER_ID IS NULL
         """
